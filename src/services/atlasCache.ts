@@ -5,6 +5,8 @@
 
 import { AtlasStructuredResponse } from '../types/atlas';
 
+export const LOAN_INTENT = /\b(emis?|loans?|interest rates?|monthly (?:re)?payments?)\b/i;
+
 interface CacheEntry {
   response: AtlasStructuredResponse;
   timestamp: number;
@@ -24,14 +26,15 @@ export class AtlasCache {
    */
   public classifyQuestionType(query: string): string {
     const q = query.toLowerCase();
-    if (/ielts|english|toefl|language|pte|duolingo/i.test(q)) return 'language_requirements';
-    if (/deadline|apply date|when to apply|intake|last date/i.test(q)) return 'application_deadline';
-    if (/fee|tuition|cost|price|how much|scholarship/i.test(q)) return 'tuition_fee';
-    if (/gre|gmat|gate|test/i.test(q)) return 'standardized_tests';
-    if (/emi|loan|interest|monthly repayment|bank loan/i.test(q)) return 'loan_emi';
-    if (/timeline|milestone|schedule|roadmap/i.test(q)) return 'admission_timeline';
-    if (/do i meet|eligible|my profile|qualify|can i get in/i.test(q)) return 'profile_evaluation';
-    if (/compare|versus|vs/i.test(q)) return 'compare_programs';
+    // Word boundaries matter: "emi" is inside "academic" and "gre" is inside "degree".
+    if (/\b(compare|versus|vs)\b/.test(q)) return 'compare_programs';
+    if (LOAN_INTENT.test(q)) return 'loan_emi';
+    if (/\b(timeline|milestones?|schedule|roadmap)\b/.test(q)) return 'admission_timeline';
+    if (/\b(ielts|english|toefl|language|pte|duolingo)\b/.test(q)) return 'language_requirements';
+    if (/\b(deadlines?|apply date|when to apply|intake|last date)\b/.test(q)) return 'application_deadline';
+    if (/\b(fees?|tuition|costs?|price|how much|scholarships?)\b/.test(q)) return 'tuition_fee';
+    if (/\b(gre|gmat|gate|tests?)\b/.test(q)) return 'standardized_tests';
+    if (/\b(do i meet|eligible|my profile|qualify|can i get in)\b/.test(q)) return 'profile_evaluation';
     return 'general_inquiry';
   }
 

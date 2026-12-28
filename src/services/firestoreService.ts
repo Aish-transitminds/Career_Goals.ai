@@ -126,25 +126,6 @@ export async function getUserApplications(uid: string): Promise<Application[]> {
 }
 
 /**
- * Saves an application document under users/{uid}/applications/{universityId}
- */
-export async function setUserApplication(
-  uid: string,
-  universityId: string,
-  status: Application['status'] = 'applied'
-): Promise<void> {
-  const appRef = doc(db, 'users', uid, 'applications', universityId);
-  const now = new Date().toISOString();
-  await setDoc(appRef, {
-    id: universityId,
-    universityId,
-    status,
-    appliedAt: status === 'applied' ? now : null,
-    updatedAt: now,
-  }, { merge: true });
-}
-
-/**
  * Fetches notifications for a user
  */
 export async function getUserNotifications(uid: string): Promise<InAppNotification[]> {

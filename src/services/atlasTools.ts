@@ -7,6 +7,8 @@
 import { University, Country, UserProfile } from '../types';
 import seedUniversities from '../data/universities.json';
 import seedCountries from '../data/countries.json';
+import { getNextDeadline } from '../utils/deadlineUtils';
+import { getAnnualTuitionEur } from '../utils/matchEngine';
 import {
   RequirementEvaluationResult,
   SearchProgramsParams,
@@ -44,12 +46,8 @@ export class AtlasToolRegistry {
         if (country && u.countryId.toLowerCase() !== country.toLowerCase()) return false;
         if (degree && !u.program.toLowerCase().includes(degree.toLowerCase())) return false;
         if (budgetMaxEur !== undefined && budgetMaxEur !== null) {
-          // Parse rough tuition numeric
-          const match = u.tuition.match(/€?([0-9,]+)/);
-          if (match) {
-            const num = parseInt(match[1].replace(/,/g, ''), 10);
-            if (num > budgetMaxEur) return false;
-          }
+          const annualEur = getAnnualTuitionEur(u.tuition);
+          if (annualEur !== null && annualEur > budgetMaxEur) return false;
         }
         return true;
       })
@@ -157,14 +155,8 @@ export class AtlasToolRegistry {
    * Milestone dates computed backward from deadline in code.
    */
   public buildTimeline(params: BuildTimelineParams) {
-    // Parse target date or use default for 2026/2027
-    let deadlineDate: Date;
-    if (params.targetDeadline.match(/^\d{4}-\d{2}-\d{2}$/)) {
-      deadlineDate = new Date(params.targetDeadline);
-    } else {
-      // Default to May 31, 2027 if string like "May 31 (Winter)"
-      deadlineDate = new Date('2027-05-31');
-    }
+    // Falls back to the next May 31, a common winter-intake cutoff, if no date can be read
+    const deadlineDate = getNextDeadline(params.targetDeadline) ?? getNextDeadline('May 31')!;
 
     const d = deadlineDate.getTime();
     const DAY = 24 * 60 * 60 * 1000;
@@ -321,15 +313,21 @@ export class AtlasToolRegistry {
 
     // Overall summary sentence
     const unmetList: string[] = [];
-    if (ieltsMet === false) unmetList.push('IELTS');
+    // IELTS and TOEFL are alternatives: passing either one satisfies the English requirement.
+    const englishRequired = req.min_ielts != null || req.min_toefl != null;
+    const englishMet = ieltsMet === true || toeflMet === true;
+    const englishMissing = englishRequired && ieltsMet === null && toeflMet === null;
+    if (englishRequired && !englishMet && !englishMissing) unmetList.push('English (IELTS/TOEFL)');
     if (greMet === false) unmetList.push('GRE');
     if (gmatMet === false) unmetList.push('GMAT');
 
     let overallSummary = '';
-    if (unmetList.length === 0) {
+    if (unmetList.length === 0 && englishMissing) {
+      overallSummary = `I can't confirm eligibility for ${prog.name} yet: add your IELTS or TOEFL score to your profile.`;
+    } else if (unmetList.length === 0) {
       overallSummary = `You satisfy the confirmed requirements for ${prog.name} (${prog.program}).`;
     } else {
-      overallSummary = `You meet some requirements, but your current scores do not meet the minimum for: ${unmetList.join(', ')}.`;
+      overallSummary = `Your saved scores do not yet meet the ${prog.name} requirement for: ${unmetList.join(', ')}.`;
     }
 
     return {

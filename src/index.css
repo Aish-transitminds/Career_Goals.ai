@@ -131,6 +131,10 @@
   align-items: start;
 }
 
+.match-card__details {
+  grid-column: 1 / -1;
+}
+
 .match-card__footer {
   grid-column: 1 / -1;
   display: flex;

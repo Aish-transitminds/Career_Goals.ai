@@ -44,6 +44,7 @@ export interface AuthContextType {
   signInWithMock: (preset?: MockPreset) => Promise<void>;
   signOutUser: () => Promise<void>;
   deleteMyData: () => Promise<void>;
+  saveProfile: (profile: UserProfile) => Promise<void>;
   refreshProfile: () => Promise<void>;
 }
 
@@ -296,13 +297,6 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     localStorage.setItem(MOCK_STORAGE_KEY, JSON.stringify(mockUser));
     localStorage.setItem(MOCK_PROFILE_STORAGE_KEY, JSON.stringify(mockProfile));
 
-    // Try saving mock profile in Firestore if emulator/backend is connected
-    try {
-      await saveUserProfile(mockProfile);
-    } catch {
-      // Offline / CI mock fallback
-    }
-
     setLoading(false);
   };
 
@@ -324,20 +318,27 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     }
   };
 
+  // Demo profiles stay on this device; signed-in profiles go to Firestore
+  const saveProfile = async (next: UserProfile) => {
+    if (user?.isMock) {
+      localStorage.setItem(MOCK_PROFILE_STORAGE_KEY, JSON.stringify(next));
+      setProfile(next);
+      return;
+    }
+    await saveUserProfile(next);
+    await refreshProfile();
+  };
+
   // R4 Cascading Data Deletion ("Delete my data")
   const deleteMyData = async () => {
     if (!user) return;
-    setLoading(true);
     setError(null);
 
-    const uid = user.uid;
-
     try {
-      // 1. Delete Firestore user document and all subcollections
-      try {
-        await deleteUserProfileAndData(uid);
-      } catch (firestoreErr) {
-        console.warn('[Auth] Firestore delete warning:', firestoreErr);
+      // 1. Delete Firestore user document and all subcollections.
+      // A failure must reach the user: never report data as deleted when it is still stored.
+      if (!user.isMock) {
+        await deleteUserProfileAndData(user.uid);
       }
 
       // 2. Delete Auth account or sign out
@@ -350,16 +351,15 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         }
       }
 
-      localStorage.removeItem(MOCK_STORAGE_KEY);
-      localStorage.removeItem(MOCK_PROFILE_STORAGE_KEY);
+      // 3. Clear everything this app stored on the device (profile, tracker, reminders, SOP drafts)
+      Object.keys(localStorage)
+        .filter((key) => key.startsWith('abroadpath_'))
+        .forEach((key) => localStorage.removeItem(key));
       setUser(null);
       setProfile(null);
     } catch (err: any) {
       console.error('[Auth] Failed to delete user data:', err);
-      setError(err.message || 'Failed to complete cascading data deletion');
       throw err;
-    } finally {
-      setLoading(false);
     }
   };
 
@@ -375,6 +375,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         signInWithMock,
         signOutUser,
         deleteMyData,
+        saveProfile,
         refreshProfile,
       }}
     >

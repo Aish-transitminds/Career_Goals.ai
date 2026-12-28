@@ -7,20 +7,21 @@
  */
 
 // Firebase AI Logic manages Gemini credentials; never place an API key here.
-const modelEnv = typeof import.meta !== 'undefined' ? import.meta.env : undefined;
+// Always read import.meta.env.<NAME> directly: referencing the whole env object makes Vite
+// copy every VITE_* variable into the public bundle.
 
 export const GEMINI_MODEL: string =
-  modelEnv?.VITE_GEMINI_MODEL || 'gemini-3.8-flash';
+  import.meta.env?.VITE_GEMINI_MODEL || 'gemini-3.8-flash';
 export const GEMINI_FALLBACK_MODEL: string =
-  modelEnv?.VITE_GEMINI_FALLBACK_MODEL || 'gemini-3.5-flash-lite';
+  import.meta.env?.VITE_GEMINI_FALLBACK_MODEL || 'gemini-3.5-flash-lite';
 export const GEMINI_TIMEOUT_MS = 45_000;
 
-// Groq Ultra-Fast LPU Inference
+// Groq inference, through the dev-server proxy (see vite.config.ts)
 export const GROQ_MODEL: string =
-  modelEnv?.VITE_GROQ_MODEL || 'openai/gpt-oss-120b';
+  import.meta.env?.VITE_GROQ_MODEL || 'openai/gpt-oss-120b';
 export const GROQ_FALLBACK_MODEL: string =
-  modelEnv?.VITE_GROQ_FALLBACK_MODEL || 'openai/gpt-oss-20b';
-export const GROQ_API_URL = 'https://api.groq.com/openai/v1/chat/completions';
+  import.meta.env?.VITE_GROQ_FALLBACK_MODEL || 'openai/gpt-oss-20b';
+export const GROQ_API_URL = '/api/groq';
 
 // Retry and backoff constants for rate-limiting (429 / 503)
 export const ASSISTANT_MAX_RETRIES = 3;

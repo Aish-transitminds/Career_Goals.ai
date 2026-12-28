@@ -851,15 +851,17 @@ const reachUni: University = {
 };
 
 const mixedRankMatches = calculateMatches(partialTiedProfile, [prepUniZ, reachUni, tiedUniA, prepUniA]);
+// 'Prep needed' depends on the student (no exams taken), so it applies to every university at once
+const noExamMatches = calculateMatches({ ...partialTiedProfile, examsTaken: false }, [prepUniZ, prepUniA]);
 
 assertTest(
   'S5.10',
   'Sorting',
-  'Scores sort descending (0.50 > 0.00 > -1), with Prep needed (-1) universities placed at the bottom',
+  'Scores sort descending, with Reach (0.00) below the 0.50 ties',
   mixedRankMatches[0].fitScore === 0.50 &&
-    mixedRankMatches[1].fitScore === 0.00 &&
-    mixedRankMatches[2].fitScore === -1 &&
-    mixedRankMatches[3].fitScore === -1,
+    mixedRankMatches[1].fitScore === 0.50 &&
+    mixedRankMatches[2].fitScore === 0.50 &&
+    mixedRankMatches[3].fitScore === 0.00,
   `Scores order: ${mixedRankMatches.map((m) => `${m.university.name} (${m.fitScore})`).join(', ')}`
 );
 
@@ -867,9 +869,10 @@ assertTest(
   'S5.11',
   'Sorting',
   'Tied "Prep needed" universities (-1) also sort alphabetically ascending: Able Academy before Zulu Academy',
-  mixedRankMatches[2].university.name === 'Able Academy' &&
-    mixedRankMatches[3].university.name === 'Zulu Academy',
-  `Order: ${mixedRankMatches.slice(2).map((m) => m.university.name).join(', ')}`
+  noExamMatches.every((m) => m.fitScore === -1) &&
+    noExamMatches[0].university.name === 'Able Academy' &&
+    noExamMatches[1].university.name === 'Zulu Academy',
+  `Order: ${noExamMatches.map((m) => m.university.name).join(', ')}`
 );
 
 // 5.5 Case-Insensitivity of Target Country Bonus

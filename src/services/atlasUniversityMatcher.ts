@@ -97,8 +97,9 @@ export function matchExternalInstitutions(
   return [...matches.values()];
 }
 
-export function resolveAtlasProgramId(query: string, contextId?: string): string | null {
-  const matches = Object.entries(entityAliases)
+/** Every catalog programme named in the query. */
+export function findAtlasProgramIds(query: string): string[] {
+  return Object.entries(entityAliases)
     .filter(([id, aliases]) => aliases.some((alias) => {
       const conflictingName =
         (id === 'oxford_acs' && /\boxford\s+brookes\b/i.test(query)) ||
@@ -108,10 +109,20 @@ export function resolveAtlasProgramId(query: string, contextId?: string): string
         && new RegExp(`(^|[^\\p{L}\\p{N}])${escapedAlias}(?=$|[^\\p{L}\\p{N}])`, 'iu').test(query);
     }))
     .map(([id]) => id);
+}
 
+export function resolveAtlasProgramId(query: string, contextId?: string): string | null {
+  const matches = findAtlasProgramIds(query);
   if (matches.length === 1) return matches[0];
   if (matches.length > 1 || hasUnmatchedInstitutionName(query)) return null;
   return contextId || null;
+}
+
+/** True when the query clearly names one institution, e.g. "Harvard University". */
+export function namesSpecificInstitution(query: string): boolean {
+  if (/\b(?:University|College|Institute|Polytechnic)\s+of\s+[A-Z]/.test(query)) return true;
+  const named = query.match(/\b([A-Z][\p{L}'-]+)\s+(?:University|College|Institute|Polytechnic)\b/u);
+  return Boolean(named && !isCommonWord(named[1]));
 }
 
 export function hasUnmatchedInstitutionName(prompt: string): boolean {

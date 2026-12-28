@@ -7,7 +7,6 @@
 import React, { useState, useEffect } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
-import { saveUserProfile } from '../services/firestoreService';
 import { useCatalog } from '../hooks/useCatalog';
 import {
   GradingScale,
@@ -70,7 +69,7 @@ const GRADING_SCALE_OPTIONS: { id: GradingScale; label: string; range: string; e
 ];
 
 export const OnboardingPage: React.FC = () => {
-  const { user, profile, refreshProfile } = useAuth();
+  const { user, profile, saveProfile } = useAuth();
   const { universities } = useCatalog();
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
@@ -292,8 +291,7 @@ export const OnboardingPage: React.FC = () => {
     );
 
     try {
-      await saveUserProfile(profileData);
-      await refreshProfile();
+      await saveProfile(profileData);
       navigate('/matches');
     } catch (err: any) {
       console.error('Failed to save profile:', err);

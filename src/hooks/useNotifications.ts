@@ -8,10 +8,8 @@ import { useState, useEffect, useCallback, useRef, useMemo } from 'react';
 import { useAuth } from '../context/AuthContext';
 import { useCatalog } from './useCatalog';
 import { InAppNotification, Application } from '../types';
-import {
-  getUserNotifications,
-  getUserApplications,
-} from '../services/firestoreService';
+import { getUserNotifications } from '../services/firestoreService';
+import { loadApplications } from '../services/applicationStore';
 import { db } from '../services/firebase';
 import { doc, writeBatch, collection, getDocs } from 'firebase/firestore';
 import { calculateDueNotifications } from '../utils/reminderEngine';
@@ -65,24 +63,19 @@ export function useNotifications(): UseNotificationsResult {
         let existingNotifs: InAppNotification[] = [];
 
         if (user.isMock) {
-          // Read from mock storage or firestore
-          try {
-            apps = await getUserApplications(user.uid);
-          } catch {
-            apps = [];
-          }
+          apps = await loadApplications(user);
           existingNotifs = getLocalMockNotifs(user.uid);
         } else {
           try {
-            const [fetchedApps, fetchedNotifs] = await Promise.all([
-              getUserApplications(user.uid).catch(() => [] as Application[]),
-              getUserNotifications(user.uid).catch(() => [] as InAppNotification[]),
+            [apps, existingNotifs] = await Promise.all([
+              loadApplications(user),
+              getUserNotifications(user.uid),
             ]);
-            apps = fetchedApps;
-            existingNotifs = fetchedNotifs;
           } catch (e) {
-            console.warn('[useNotifications] Firestore fetch warning, falling back to local:', e);
-            existingNotifs = getLocalMockNotifs(user.uid);
+            // Without the saved reminders we can't tell what was already read, so create nothing.
+            console.warn('[useNotifications] Firestore fetch failed, showing saved copy:', e);
+            setNotifications(getLocalMockNotifs(user.uid));
+            return;
           }
         }
 

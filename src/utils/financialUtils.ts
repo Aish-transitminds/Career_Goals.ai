@@ -11,7 +11,7 @@
  */
 
 import { University } from '../types';
-import { parseAnnualTuition } from './matchEngine';
+import { getAnnualTuitionEur, parseAnnualTuition } from './matchEngine';
 import { EXCHANGE_RATES, formatInr } from './currencyUtils';
 
 // ==========================================
@@ -376,7 +376,7 @@ export function checkBudgetFit(
     return { fits: true, annualCostEur: null, note: null };
   }
 
-  const annualTuitionEur = parseAnnualTuition(university.tuition);
+  const annualTuitionEur = getAnnualTuitionEur(university.tuition);
   if (annualTuitionEur === null) {
     return { fits: true, annualCostEur: null, note: 'Tuition data unavailable for budget comparison.' };
   }

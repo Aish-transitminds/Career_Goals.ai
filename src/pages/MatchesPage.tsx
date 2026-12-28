@@ -8,9 +8,11 @@ import React, { useState, useEffect, useMemo } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { useCatalog } from '../hooks/useCatalog';
-import { getUserApplications, setUserApplication } from '../services/firestoreService';
+import { loadApplications, trackApplication } from '../services/applicationStore';
 import { MatchResult, FitCategory, University } from '../types';
-import { calculateMatches, isDemonstrationRuleChange } from '../utils/matchEngine';
+import { calculateMatches, getAnnualTuitionEur, isDemonstrationRuleChange } from '../utils/matchEngine';
+import { checkBudgetFit } from '../utils/financialUtils';
+import { getNextDeadline } from '../utils/deadlineUtils';
 import { getUniversitiesByField } from '../services/firestoreService';
 import { getSubjectSuggestions, SubjectSuggestion } from '../services/subjectSuggestionService';
 import { RuleChangedBanner } from '../components/common/RuleChangedBanner';
@@ -175,7 +177,9 @@ function getFitReason(m: MatchResult, profile: any): string {
       m.university.requirements.min_ielts &&
       profile.exams.ielts >= m.university.requirements.min_ielts
     ) {
-      return 'Meets IELTS, within budget';
+      const budget = checkBudgetFit(m.university, profile.budget ?? null);
+      if (budget.annualCostEur === null) return 'Meets IELTS';
+      return budget.fits ? 'Meets IELTS, tuition within budget' : 'Meets IELTS, tuition above budget';
     }
     const lower = (m.university.tuition || '').toLowerCase();
     if (lower.includes('free') || lower.includes('€0')) {
@@ -201,19 +205,12 @@ function getFitReason(m: MatchResult, profile: any): string {
   return 'Verified admission criteria';
 }
 
-/** Numeric tuition estimate for sorting */
-function getNumericTuition(tuitionStr: string | null | undefined): number {
-  if (!tuitionStr) return 0;
-  const lower = tuitionStr.toLowerCase();
-  if (lower.includes('free') || lower.includes('€0')) return 0;
-  const m = tuitionStr.match(/[\d,]+/);
-  if (m) {
-    const raw = parseFloat(m[0].replace(/,/g, ''));
-    if (tuitionStr.includes('£')) return raw * 1.2;
-    return raw;
-  }
-  return 999999;
+/** Annual EUR tuition for sorting; unknown tuition goes last instead of looking free */
+function tuitionSortValue(m: MatchResult): number {
+  return getAnnualTuitionEur(m.university.tuition) ?? Number.MAX_VALUE;
 }
+
+const INTAKE_YEARS = [0, 1, 2].map((offset) => String(new Date().getFullYear() + offset));
 
 // ============================================================================
 // MAIN MATCHES PAGE COMPONENT
@@ -272,11 +269,11 @@ const CampusSceneBanner: React.FC<{
 
       {!imageFailed && photoCredit && photoLicense && photoSourceUrl && photoLicenseUrl && (
         <div className="absolute bottom-2 left-3 z-20 flex flex-wrap items-center gap-1 rounded-full border border-white/20 bg-slate-900/85 px-2.5 py-1 text-[10px] font-medium text-white">
-          <a href={photoSourceUrl} target="_blank" rel="noopener noreferrer" className="underline underline-offset-2">
+          <a href={photoSourceUrl} target="_blank" rel="noopener noreferrer" className="text-white hover:text-white underline underline-offset-2">
             Photo: {photoCredit}
           </a>
           <span aria-hidden="true">·</span>
-          <a href={photoLicenseUrl} target="_blank" rel="noopener noreferrer" className="underline underline-offset-2">
+          <a href={photoLicenseUrl} target="_blank" rel="noopener noreferrer" className="text-white hover:text-white underline underline-offset-2">
             {photoLicense}
           </a>
         </div>
@@ -332,8 +329,9 @@ export const MatchesPage: React.FC = () => {
       : 'all'
   );
   const [selectedTier, setSelectedTier] = useState<string>('all');
-  const [selectedIntake, setSelectedIntake] = useState<string>('2026');
-  const [searchQuery, setSearchQuery] = useState<string>('');
+  const [selectedIntake, setSelectedIntake] = useState<string>(INTAKE_YEARS[0]);
+  const [searchQuery, setSearchQuery] = useState<string>(searchParams.get('q')?.slice(0, 500) ?? '');
+  const [actionError, setActionError] = useState<string | null>(null);
   const [appliedUnivIds, setAppliedUnivIds] = useState<Set<string>>(new Set());
   const [fieldUniversities, setFieldUniversities] = useState<University[]>([]);
   const [fieldQueryLoading, setFieldQueryLoading] = useState(false);
@@ -353,6 +351,8 @@ export const MatchesPage: React.FC = () => {
     if (c && ['germany', 'ireland', 'uk', 'usa', 'canada', 'australia', 'all'].includes(c)) {
       setSelectedCountry(c);
     }
+    const q = searchParams.get('q');
+    if (q !== null) setSearchQuery(q.slice(0, 500));
   }, [searchParams]);
 
   useEffect(() => {
@@ -387,11 +387,11 @@ export const MatchesPage: React.FC = () => {
   // Load existing applied universities for user
   useEffect(() => {
     if (user) {
-      getUserApplications(user.uid)
+      loadApplications(user)
         .then((apps) => {
           const applied = new Set<string>();
           apps.forEach((a) => {
-            if (a.status === 'applied') {
+            if (a.status !== 'planned') {
               applied.add(a.universityId);
             }
           });
@@ -452,10 +452,8 @@ export const MatchesPage: React.FC = () => {
 
     setSuggestionsLoading(true);
     setSuggestionsError(null);
-    const country = selectedCountry === 'all'
-      ? (profile?.targetCountries?.join(', ') || 'all supported countries')
-      : selectedCountry;
-    getSubjectSuggestions(intendedSubject, country, profile?.budget ?? null)
+    const country = selectedCountry === 'all' ? 'all supported countries' : selectedCountry;
+    getSubjectSuggestions(intendedSubject, country)
       .then((suggestions) => {
         if (active) setSubjectSuggestions(suggestions);
       })
@@ -477,8 +475,6 @@ export const MatchesPage: React.FC = () => {
     subjectMatchesForCountry.length,
     fieldQueryLoading,
     catalogLoading,
-    profile?.budget,
-    profile?.targetCountries,
   ]);
 
   // Filter matches based on user filter selections
@@ -505,13 +501,12 @@ export const MatchesPage: React.FC = () => {
   const sortedMatches = useMemo(() => {
     const list = [...filteredMatches];
     if (sortBy === 'tuition') {
-      list.sort((a, b) => getNumericTuition(a.university.tuition) - getNumericTuition(b.university.tuition));
+      list.sort((a, b) => tuitionSortValue(a) - tuitionSortValue(b));
     } else if (sortBy === 'deadline') {
-      list.sort((a, b) =>
-        (a.university.requirements.application_deadline || '').localeCompare(
-          b.university.requirements.application_deadline || ''
-        )
-      );
+      const now = new Date();
+      const nextDeadline = (m: MatchResult) =>
+        getNextDeadline(m.university.requirements.application_deadline, now)?.getTime() ?? Number.MAX_VALUE;
+      list.sort((a, b) => nextDeadline(a) - nextDeadline(b));
     } else {
       // Default: fit score descending
       list.sort((a, b) => b.fitScore - a.fitScore);
@@ -536,10 +531,12 @@ export const MatchesPage: React.FC = () => {
       return;
     }
     try {
-      await setUserApplication(user.uid, universityId, 'applied');
+      await trackApplication(user, universityId, 'applied');
+      setActionError(null);
       setAppliedUnivIds((prev) => new Set([...prev, universityId]));
     } catch (err) {
       console.error('[MatchesPage] Failed to mark university applied:', err);
+      setActionError('Could not save that application. Check your connection and try again.');
     }
   };
 
@@ -647,7 +644,7 @@ export const MatchesPage: React.FC = () => {
               <Calendar className="w-3.5 h-3.5 text-[#FF5E00]" />
               <span>Intake:</span>
             </span>
-            {['2026', '2027', '2028'].map((year) => (
+            {INTAKE_YEARS.map((year) => (
               <button
                 key={year}
                 onClick={() => setSelectedIntake(year)}
@@ -663,6 +660,12 @@ export const MatchesPage: React.FC = () => {
           </div>
         </div>
       </div>
+
+      {actionError && (
+        <p role="alert" className="rounded-lg border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-900">
+          {actionError}
+        </p>
+      )}
 
       {fieldQueryError && (
         <p role="status" className="rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">
@@ -1020,7 +1023,7 @@ export const MatchesPage: React.FC = () => {
                 </div>
 
                 {/* Enhanced: Eligibility Comparison, Fee Breakdown, Match Explanation */}
-                <div className="px-5 pb-2 space-y-2">
+                <div className="match-card__details space-y-2">
                   {eligibilityComparison && (
                     <EligibilityComparisonTable
                       comparison={eligibilityComparison}

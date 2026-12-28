@@ -51,6 +51,7 @@ export const Navbar: React.FC = () => {
   const [notifDropdownOpen, setNotifDropdownOpen] = useState(false);
   const [showDeleteModal, setShowDeleteModal] = useState(false);
   const [isDeleting, setIsDeleting] = useState(false);
+  const [deleteError, setDeleteError] = useState<string | null>(null);
   const [searchQuery, setSearchQuery] = useState('');
   const [dismissedError, setDismissedError] = useState<string | null>(null);
 
@@ -82,11 +83,13 @@ export const Navbar: React.FC = () => {
   const handleDeleteData = async () => {
     try {
       setIsDeleting(true);
+      setDeleteError(null);
       await deleteMyData();
       setShowDeleteModal(false);
       navigate('/', { state: { dataDeleted: true } });
     } catch (err) {
       console.error('Delete data error:', err);
+      setDeleteError('Your data could not be fully deleted, so some of it may still be stored. Check your connection and try again.');
     } finally {
       setIsDeleting(false);
     }
@@ -581,9 +584,13 @@ export const Navbar: React.FC = () => {
       {/* R4 "Delete My Data" Confirmation Modal */}
       <DeleteDataModal
         isOpen={showDeleteModal}
-        onClose={() => setShowDeleteModal(false)}
+        onClose={() => {
+          setShowDeleteModal(false);
+          setDeleteError(null);
+        }}
         onConfirm={handleDeleteData}
         isDeleting={isDeleting}
+        error={deleteError}
       />
     </>
   );

@@ -11,6 +11,7 @@ import {
   FitCategory,
   MatchConfig,
 } from '../types';
+import { EXCHANGE_RATES } from './currencyUtils';
 
 /** Default match thresholds, margins, and bonuses */
 export const DEFAULT_MATCH_CONFIG: MatchConfig = {
@@ -81,12 +82,24 @@ export function parseAnnualTuition(tuitionStr: string | null | undefined): numbe
 }
 
 /**
+ * Annual tuition converted to EUR, the currency student budgets are stored in.
+ * Use this, not parseAnnualTuition, whenever tuition is compared with a budget or another programme.
+ */
+export function getAnnualTuitionEur(tuitionStr: string | null | undefined): number | null {
+  const amount = parseAnnualTuition(tuitionStr);
+  if (!amount || !tuitionStr) return amount;
+  if (tuitionStr.includes('£')) return Math.round((amount * EXCHANGE_RATES.GBP) / EXCHANGE_RATES.EUR);
+  if (tuitionStr.includes('$')) return Math.round((amount * EXCHANGE_RATES.USD) / EXCHANGE_RATES.EUR);
+  return amount;
+}
+
+/**
  * Evaluates whether student has taken any exams
  */
 export function hasTakenAnyExam(profile: UserProfile): boolean {
   if (profile.examsTaken === false) return false;
   const { gre, gmat, toefl, ielts } = profile.exams || {};
-  return gre !== null || gmat !== null || toefl !== null || ielts !== null;
+  return [gre, gmat, toefl, ielts].some((score) => score !== null && score !== undefined);
 }
 
 /**
@@ -170,7 +183,13 @@ export function matchUniversity(
   const belowRequirements: string[] = [];
   const missingExams: string[] = [];
 
-  const exams = profile.exams || { gre: null, gmat: null, toefl: null, ielts: null };
+  // Older profiles can omit fields; treat a missing score the same as null.
+  const exams = {
+    gre: profile.exams?.gre ?? null,
+    gmat: profile.exams?.gmat ?? null,
+    toefl: profile.exams?.toefl ?? null,
+    ielts: profile.exams?.ielts ?? null,
+  };
 
   // --- A. English Language Proficiency (IELTS & TOEFL Equivalence) ---
   const hasIeltsReq = req.min_ielts !== null;
@@ -228,7 +247,7 @@ export function matchUniversity(
   // --- B. GRE Requirement ---
   if (req.gre_required === true) {
     knownRequirementsCount += 1;
-    if (exams.gre !== null) {
+    if (exams.gre !== null && exams.gre > 0) {
       if (req.min_gre !== null && req.min_gre !== undefined) {
         const diff = exams.gre - req.min_gre;
         if (diff >= 0) {
@@ -255,7 +274,7 @@ export function matchUniversity(
   // --- C. GMAT Requirement ---
   if (req.gmat_required === true) {
     knownRequirementsCount += 1;
-    if (exams.gmat !== null) {
+    if (exams.gmat !== null && exams.gmat > 0) {
       if (req.min_gmat !== null && req.min_gmat !== undefined) {
         const diff = exams.gmat - req.min_gmat;
         if (diff >= 0) {
@@ -298,7 +317,7 @@ export function matchUniversity(
 
   // 6. Calculate Budget Fit Bonus (+0.05)
   let budgetBonus = 0.0;
-  const annualTuition = parseAnnualTuition(university.tuition);
+  const annualTuition = getAnnualTuitionEur(university.tuition);
   if (profile.budget !== null && profile.budget !== undefined && annualTuition !== null) {
     if (annualTuition <= profile.budget) {
       budgetBonus = config.BONUSES.BUDGET_FIT;

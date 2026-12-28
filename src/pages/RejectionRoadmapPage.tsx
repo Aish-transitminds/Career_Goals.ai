@@ -8,7 +8,7 @@ import React, { useState, useMemo } from 'react';
 import { useParams, Link } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { useCatalog } from '../hooks/useCatalog';
-import { matchUniversity, parseAnnualTuition } from '../utils/matchEngine';
+import { matchUniversity, getAnnualTuitionEur } from '../utils/matchEngine';
 import { FitTierBadge } from '../components/common/FitTierBadge';
 import {
   TrendingUp,
@@ -152,7 +152,7 @@ export const RejectionRoadmapPage: React.FC = () => {
     let filtered = scored;
     if (userBudget !== null && userBudget > 0) {
       filtered = scored.filter((m) => {
-        const annualCost = parseAnnualTuition(m.university.tuition);
+        const annualCost = getAnnualTuitionEur(m.university.tuition);
         return annualCost === null || annualCost <= userBudget || annualCost === 0;
       });
       // Fallback if filter is too aggressive

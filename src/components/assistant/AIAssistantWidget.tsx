@@ -16,6 +16,7 @@ import { useCatalog } from '../../hooks/useCatalog';
 import { useAuth } from '../../hooks/useAuth';
 import { aiAssistantService, ChatMessage } from '../../services/aiAssistantService';
 import { AtlasAction } from '../../types/atlas';
+import { trackApplication } from '../../services/applicationStore';
 import {
   Compass,
   X,
@@ -28,7 +29,6 @@ import {
   CheckCircle2,
   Calendar,
   Layers,
-  Flag,
   UserCheck,
   EyeOff,
 } from 'lucide-react';
@@ -64,22 +64,16 @@ const INITIAL_WELCOME: ChatMessage = {
 };
 
 function formatTimeAgo(dateStr?: string): string {
-  if (!dateStr) return 'checked 15 days ago';
-  try {
-    const d = new Date(dateStr);
-    const now = new Date('2026-10-30T12:00:00');
-    const diffDays = Math.max(0, Math.floor((now.getTime() - d.getTime()) / (1000 * 60 * 60 * 24)));
-    if (diffDays === 0) return 'checked today';
-    if (diffDays === 1) return 'checked 1 day ago';
-    return `checked ${diffDays} days ago`;
-  } catch {
-    return 'checked 15 days ago';
-  }
+  const checked = dateStr ? new Date(dateStr).getTime() : NaN;
+  if (isNaN(checked)) return 'check date unknown';
+  const diffDays = Math.max(0, Math.floor((Date.now() - checked) / (1000 * 60 * 60 * 24)));
+  if (diffDays === 0) return 'checked today';
+  return `checked ${diffDays} day${diffDays === 1 ? '' : 's'} ago`;
 }
 
 export const AIAssistantWidget: React.FC = () => {
   const { universities, countries } = useCatalog();
-  const { profile } = useAuth();
+  const { user, profile } = useAuth();
   const location = useLocation();
   const navigate = useNavigate();
   const isCountryGuidePage = location.pathname.startsWith('/countries');
@@ -89,7 +83,7 @@ export const AIAssistantWidget: React.FC = () => {
   const [messages, setMessages] = useState<ChatMessage[]>([INITIAL_WELCOME]);
   const [isTyping, setIsTyping] = useState<boolean>(false);
   const [useProfileData, setUseProfileData] = useState<boolean>(true);
-  const [flagFeedback, setFlagFeedback] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
 
   const lastDiscussedProgId = useRef<string | null>(null);
   const messagesEndRef = useRef<HTMLDivElement>(null);
@@ -159,6 +153,7 @@ export const AIAssistantWidget: React.FC = () => {
 
     setMessages((prev) => [...prev, userMsg]);
     if (!promptToSend) setInputText('');
+    setNotice(null);
     setIsTyping(true);
 
     try {
@@ -191,36 +186,33 @@ export const AIAssistantWidget: React.FC = () => {
     }
   };
 
-  const handleActionClick = (action: AtlasAction) => {
+  const handleActionClick = async (action: AtlasAction) => {
+    const programId: string | undefined = action.payload?.programId;
+    const program = universities.find((u) => u.id === programId);
+
     if (action.id === 'add_to_tracker') {
-      const progId = action.payload?.programId;
-      if (progId) {
-        try {
-          const stored = JSON.parse(localStorage.getItem('user_applications') || '[]');
-          if (!stored.some((a: any) => a.universityId === progId)) {
-            stored.push({
-              id: `app_${Date.now()}`,
-              universityId: progId,
-              status: 'planned',
-              appliedAt: null,
-              updatedAt: new Date().toISOString(),
-            });
-            localStorage.setItem('user_applications', JSON.stringify(stored));
-            window.dispatchEvent(new Event('storage'));
-          }
-        } catch {}
+      if (!user || !programId) {
+        setNotice('Sign in to save universities to your tracker.');
+        return;
       }
-      navigate('/applications');
-      setIsOpen(false);
+      try {
+        await trackApplication(user, programId, 'planned');
+        setIsOpen(false);
+        navigate('/tracker');
+      } catch (err) {
+        console.error('[Atlas] Could not add to tracker:', err);
+        setNotice('Could not save to your tracker. Please try again.');
+      }
     } else if (action.id === 'compare') {
       navigate('/matches');
       setIsOpen(false);
     } else if (action.id === 'build_timeline') {
-      navigate('/planner');
-      setIsOpen(false);
-    } else if (action.id === 'recheck_flag') {
-      setFlagFeedback('Verification request logged! Our pipeline scraper will re-check this within 24 hours.');
-      setTimeout(() => setFlagFeedback(null), 4000);
+      handleSendMessage(
+        program ? `Build my preparation timeline for ${program.name}` : 'Build my preparation timeline'
+      );
+    } else if (action.id === 'open_portal') {
+      const url = program?.portalUrl || program?.sourceUrl;
+      if (url) window.open(url, '_blank', 'noopener,noreferrer');
     }
   };
 
@@ -301,7 +293,7 @@ export const AIAssistantWidget: React.FC = () => {
                 <Compass className="w-5 h-5 text-[#FF5E00]" />
               </div>
               <div>
-                <h3 className="font-bold text-sm tracking-tight flex items-center gap-1.5">
+                <h3 className="text-white font-bold text-sm tracking-tight flex items-center gap-1.5">
                   Atlas
                   <Sparkles className="w-3.5 h-3.5 text-[#FF5E00]" />
                   <span className="text-[11px] font-normal text-slate-300">· Admissions Guide</span>
@@ -359,11 +351,11 @@ export const AIAssistantWidget: React.FC = () => {
             </button>
           </div>
 
-          {/* Flag feedback banner if active */}
-          {flagFeedback && (
-            <div className="bg-emerald-50 border-b border-emerald-200 px-3 py-2 flex items-center gap-2 text-[11px] text-emerald-800 animate-fadeIn">
-              <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
-              <span>{flagFeedback}</span>
+          {/* Action problem notice */}
+          {notice && (
+            <div role="status" className="bg-amber-50 border-b border-amber-200 px-3 py-2 flex items-center gap-2 text-[11px] text-amber-900 animate-fadeIn">
+              <AlertCircle className="w-4 h-4 text-amber-600 shrink-0" />
+              <span>{notice}</span>
             </div>
           )}
 
@@ -461,7 +453,7 @@ export const AIAssistantWidget: React.FC = () => {
                                 type="button"
                                 onClick={() => handleActionClick(action)}
                                 className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-[6px] text-[11px] font-semibold transition-all shadow-2xs ${
-                                  action.id === 'recheck_flag'
+                                  action.id === 'open_portal'
                                     ? 'bg-amber-100 hover:bg-amber-200 text-amber-900 border border-amber-300'
                                     : 'bg-orange-50 hover:bg-orange-100 text-[#FF5E00] border border-orange-200'
                                 }`}
@@ -469,7 +461,7 @@ export const AIAssistantWidget: React.FC = () => {
                                 {action.id === 'add_to_tracker' && <CheckCircle2 className="w-3 h-3 text-[#FF5E00]" />}
                                 {action.id === 'compare' && <Layers className="w-3 h-3 text-[#FF5E00]" />}
                                 {action.id === 'build_timeline' && <Calendar className="w-3 h-3 text-[#FF5E00]" />}
-                                {action.id === 'recheck_flag' && <Flag className="w-3 h-3 text-amber-700" />}
+                                {action.id === 'open_portal' && <ExternalLink className="w-3 h-3 text-amber-700" />}
                                 <span>{action.label}</span>
                               </button>
                             ))}
