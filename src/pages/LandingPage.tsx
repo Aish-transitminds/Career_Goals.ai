@@ -5,20 +5,34 @@
  */
 
 import React, { useState, useEffect, useMemo } from 'react';
-import { useLocation, useNavigate } from 'react-router-dom';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { useCatalog } from '../hooks/useCatalog';
 import { loadApplications } from '../services/applicationStore';
 import { Application } from '../types';
 import ApplicationStatusCard from '../ApplicationStatusCard';
-import {
-  Shield,
-  ShieldCheck,
-  CheckCircle2,
-  AlertTriangle,
-  ArrowRight,
-  Lock,
-} from 'lucide-react';
+import { ArrowRight, CalendarCheck, Compass, FileText, Lock } from 'lucide-react';
+
+const STEPS = [
+  {
+    title: 'See where you fit',
+    text: 'Add your grades, test scores and budget. Each programme shows what you meet, what is close and what is missing.',
+    path: '/matches',
+    icon: Compass,
+  },
+  {
+    title: 'Plan your statement',
+    text: 'Get the questions, word limits and rules for your programme, then check your own draft. We never write it for you.',
+    path: '/letter-helper',
+    icon: FileText,
+  },
+  {
+    title: 'Track every application',
+    text: 'Keep deadlines, notes and results in one place, with reminders 1, 3 and 7 days after you apply.',
+    path: '/tracker',
+    icon: CalendarCheck,
+  },
+];
 
 export const LandingPage: React.FC = () => {
   const { user, profile, signInWithGoogle, signInWithMock, loading, error } = useAuth();
@@ -55,48 +69,46 @@ export const LandingPage: React.FC = () => {
     };
   }, [user]);
 
-  // Map 3 most recent real applications onto "changed" | "verified" | "progress"
-  const statusCardItems = useMemo(() => {
-    if (!userApplications || userApplications.length === 0) {
-      return [];
-    }
-
-    const sorted = [...userApplications].sort((a, b) => {
-      const timeA = new Date(a.updatedAt || a.appliedAt || 0).getTime();
-      const timeB = new Date(b.updatedAt || b.appliedAt || 0).getTime();
-      return timeB - timeA;
-    });
-
-    return sorted.slice(0, 3).map((app) => {
-      const univ = universities.find((u) => u.id === app.universityId);
-      const universityName = univ ? univ.name : app.universityId;
-      const programmeName = univ ? univ.program : 'Graduate Studies';
-
-      let status: 'changed' | 'verified' | 'progress' = 'progress';
-      if (univ?.ruleChanged) {
-        status = 'changed';
-      } else if (app.status === 'accepted' || univ?.statementRequirements?.status === 'Verified') {
-        status = 'verified';
-      } else {
-        status = 'progress';
-      }
-
+  // Signed-in students see their latest applications; everyone else sees real catalog entries
+  const card = useMemo(() => {
+    const recent = [...userApplications]
+      .sort((a, b) => (b.updatedAt || '').localeCompare(a.updatedAt || ''))
+      .slice(0, 3);
+    if (recent.length > 0) {
       return {
-        id: app.id,
-        university: universityName,
-        programme: programmeName,
-        status,
+        title: 'Your applications',
+        items: recent.map((app) => {
+          const univ = universities.find((u) => u.id === app.universityId);
+          return {
+            id: app.id,
+            countryId: univ?.countryId,
+            university: univ?.name ?? app.universityId,
+            programme: univ?.program ?? '',
+            status: app.status === 'accepted' ? ('verified' as const) : ('progress' as const),
+            label: app.status.charAt(0).toUpperCase() + app.status.slice(1),
+          };
+        }),
       };
+    }
+    const examples = ['heidelberg_dcs', 'tcd_cs', 'manchester_acs'].flatMap((id) => {
+      const univ = universities.find((u) => u.id === id);
+      return univ?.lastChecked ? [univ] : [];
     });
+    return {
+      title: 'From our verified catalog',
+      note: 'Tap a university to open the official page it was checked against.',
+      items: examples.map((univ) => ({
+        id: univ.id,
+        countryId: univ.countryId,
+        university: univ.name,
+        programme: `IELTS ${univ.requirements.min_ielts ?? 'not confirmed'} · ${
+          univ.requirements.application_deadline?.split(' (')[0] ?? 'Deadline not confirmed'
+        }`,
+        status: 'verified' as const,
+        href: univ.sourceUrl,
+      })),
+    };
   }, [userApplications, universities]);
-
-  // Compute real provenance percentage from official portal links in catalog
-  const realProvenance = useMemo(() => {
-    if (!universities || universities.length === 0) return undefined;
-    const verifiedCount = universities.filter((u) => Boolean(u.sourceUrl)).length;
-    const ratio = Math.round((verifiedCount / universities.length) * 100);
-    return `${ratio}% Provenance`;
-  }, [universities]);
 
   // Auto-forward newly signed up users without a profile straight to onboarding
   useEffect(() => {
@@ -120,7 +132,7 @@ export const LandingPage: React.FC = () => {
         console.error('Sign in failed:', err);
         const msg = err?.message || '';
         if (err?.code === 'auth/invalid-credential' || msg.includes('client secret') || msg.includes('invalid_client')) {
-          setAuthError('Google OAuth Client Secret Mismatch: The OAuth secret in Firebase Console does not match Google Cloud. Click "Get Started Free" to access the app immediately while the secret is refreshed.');
+          setAuthError('Google sign-in is not available right now. You can try the demo while we fix it.');
         } else {
           setAuthError(msg || 'Failed to sign in with Google. Please try again.');
         }
@@ -153,106 +165,43 @@ export const LandingPage: React.FC = () => {
   };
 
   return (
-    <div className="space-y-12 py-2 sm:py-6 font-sans">
+    <div className="space-y-14 sm:space-y-20">
       {dataDeleted && !user && (
         <p role="status" className="rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-900">
           Your profile, applications and reminders have been deleted.
         </p>
       )}
-      {/* 3. Hero Section: Forest background with soft radial glows, gold gradient highlight, and Atlas verification card */}
-      <section className="relative overflow-hidden rounded-2xl p-6 sm:p-10 lg:p-12 text-white shadow-2xl border border-[#164e3b]/50 bg-gradient-to-br from-[#0b1e17] via-[#164e3b] to-[#0f3a2b] max-w-full contain-paint">
-        {/* Soft radial glow backgrounds matching reference HTML */}
-        <div
-          className="absolute -top-28 -right-10 w-[420px] h-[420px] rounded-full pointer-events-none opacity-80"
-          style={{
-            background: 'radial-gradient(circle, rgba(222, 176, 98, 0.16) 0%, rgba(22, 78, 59, 0) 70%)',
-          }}
-          aria-hidden="true"
-        />
-        <div
-          className="absolute -bottom-32 -left-20 w-[420px] h-[420px] rounded-full pointer-events-none opacity-60"
-          style={{
-            background: 'radial-gradient(circle, rgba(16, 185, 129, 0.14) 0%, rgba(11, 30, 23, 0) 70%)',
-          }}
-          aria-hidden="true"
-        />
+      {/* Hero */}
+      <section className="grid items-center gap-10 py-4 sm:py-10 lg:grid-cols-2 lg:gap-16">
+        <div className="space-y-6">
+          <h1 className="text-[36px] font-bold leading-[1.08] tracking-tight sm:text-5xl lg:text-[56px]">
+            Find the right master’s abroad, with facts you can check.
+          </h1>
+          <p className="max-w-xl text-base text-muted sm:text-lg">
+            See which universities fit your scores and budget, plan every deadline, and track your applications. Germany,
+            Ireland and the UK are checked against official university pages.
+          </p>
 
-        <div className="relative z-10 grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
-          {/* Left Column: Headlines & CTAs */}
-          <div className="lg:col-span-7 space-y-5">
-            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full border border-white/20 bg-white/10 text-white text-[11px] font-semibold uppercase tracking-wider backdrop-blur-xs">
-              <Shield className="w-3.5 h-3.5 text-[#deb062]" />
-              <span>Verified Official Admissions</span>
-            </div>
-
-            <h1 className="text-3xl sm:text-4xl lg:text-5xl font-bold text-white tracking-tight leading-[1.15]">
-              Navigate Global Admissions<br />
-              <span className="text-[#deb062]">With Verified Facts</span>, Not<br />
-              Guesses.
-            </h1>
-
-            <p className="text-slate-200/90 text-sm sm:text-base leading-relaxed max-w-xl">
-              Official entry requirements derived exclusively from institutional portals in Germany, Ireland, and the United Kingdom. Every fact links to its official source, with the date we last checked it.
-            </p>
-
-            {/* Coverage Upfront with Crisp SVG Flag Icons */}
-            <div className="flex flex-wrap items-center gap-2 pt-1">
-              <span className="text-xs font-semibold text-slate-300 uppercase tracking-wider">Coverage:</span>
-              <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white/10 text-white text-xs font-medium border border-white/20 shadow-2xs">
-                <svg className="w-4 h-2.5 rounded-2xs shadow-xs" viewBox="0 0 640 480">
-                  <path fill="#000" d="M0 0h640v160H0z" />
-                  <path fill="#D00" d="M0 160h640v160H0z" />
-                  <path fill="#FFCE00" d="M0 320h640v160H0z" />
-                </svg>
-                <span>Germany</span>
-              </span>
-              <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white/10 text-white text-xs font-medium border border-white/20 shadow-2xs">
-                <svg className="w-4 h-2.5 rounded-2xs shadow-xs" viewBox="0 0 640 480">
-                  <path fill="#169B62" d="M0 0h213.3v480H0z" />
-                  <path fill="#FFF" d="M213.3 0h213.4v480H213.3z" />
-                  <path fill="#FF883E" d="M426.7 0H640v480H426.7z" />
-                </svg>
-                <span>Ireland</span>
-              </span>
-              <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white/10 text-white text-xs font-medium border border-white/20 shadow-2xs">
-                <svg className="w-4 h-2.5 rounded-2xs shadow-xs" viewBox="0 0 640 480">
-                  <path fill="#012169" d="M0 0v480h640V0z" />
-                  <path stroke="#FFF" strokeWidth="60" d="m0 0 640 480m0-480L0 480" />
-                  <path stroke="#C8102E" strokeWidth="40" d="m0 0 640 480m0-480L0 480" />
-                  <path stroke="#FFF" strokeWidth="100" d="M320 0v480M0 240h640" />
-                  <path stroke="#C8102E" strokeWidth="60" d="M320 0v480M0 240h640" />
-                </svg>
-                <span>United Kingdom</span>
-              </span>
-            </div>
-
-            {/* CTAs: Gold Primary + Ghost CTA */}
-            <div className="pt-2 flex flex-wrap items-center gap-3">
-              {user ? (
+          <div className="flex flex-wrap items-center gap-3">
+            {user ? (
+              <button onClick={handleNavigateApp} className="btn-primary px-7 py-3.5 text-base">
+                <span>{profile ? 'See your matches' : 'Complete your profile'}</span>
+                <ArrowRight className="h-5 w-5" />
+              </button>
+            ) : (
+              <>
                 <button
-                  onClick={handleNavigateApp}
-                  className="px-6 py-3 rounded-lg bg-[#deb062] hover:bg-[#c99b4d] text-[#0b1e17] font-semibold text-sm transition-all shadow-md inline-flex items-center gap-2"
+                  onClick={() => handleMockSignIn('standard')}
+                  disabled={isSubmitting || loading}
+                  className="btn-primary px-7 py-3.5 text-base"
                 >
-                  <span>{profile ? 'Go to University Matches' : 'Complete Your Profile'}</span>
-                  <ArrowRight className="w-4 h-4" />
+                  Try the demo
                 </button>
-              ) : (
-                <>
-                  <button
-                    onClick={() => handleMockSignIn('standard')}
-                    disabled={isSubmitting || loading}
-                    className="px-6 py-3 rounded-lg bg-[#deb062] hover:bg-[#c99b4d] text-[#0b1e17] font-semibold text-sm transition-all shadow-md inline-flex items-center gap-2"
-                  >
-                    <span>Get Started Free</span>
-                    <ArrowRight className="w-4 h-4" />
-                  </button>
-
-                  <button
-                    onClick={handleSignIn}
-                    disabled={isSubmitting || loading}
-                    className="px-5 py-3 rounded-lg border-2 border-white/30 hover:border-white text-white font-semibold text-sm transition-all inline-flex items-center gap-2 bg-white/5 hover:bg-white/10"
-                  >
-                    {/* Google SVG */}
+                <button
+                  onClick={handleSignIn}
+                  disabled={isSubmitting || loading}
+                  className="btn-secondary bg-white px-6 py-3.5 text-base shadow-sm"
+                >
                     <svg className="w-4 h-4" viewBox="0 0 24 24">
                       <path
                         fill="#4285F4"
@@ -271,248 +220,56 @@ export const LandingPage: React.FC = () => {
                         d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C17.95 1.19 15.24 0 12 0 7.34 0 3.26 2.64 1.25 6.58l4.03 3.15c.95-2.83 3.6-4.98 6.72-4.98z"
                       />
                     </svg>
-                    <span>Google Sign In</span>
-                  </button>
-                </>
-              )}
-            </div>
-
-            {authError && !error && (
-              <div className="p-2.5 bg-rose-500/20 border border-rose-400 text-rose-200 text-xs rounded-lg">
-                {authError}
-              </div>
+                  <span>Continue with Google</span>
+                </button>
+              </>
             )}
           </div>
 
-          {/* Right Column: <ApplicationStatusCard /> */}
-          <div id="hero-apps-card" className="lg:col-span-5 flex justify-center items-center w-full relative">
-            <ApplicationStatusCard
-              items={statusCardItems}
-              cycle={new Date().getFullYear()}
-              provenance={realProvenance}
-            />
-          </div>
+          {authError && !error && (
+            <p role="alert" className="rounded-xl bg-rose-50 px-4 py-3 text-sm text-rose-800">
+              {authError}
+            </p>
+          )}
+        </div>
+
+        <div className="flex justify-center lg:justify-end">
+          <ApplicationStatusCard {...card} />
         </div>
       </section>
 
-      {/* How to Use CareerGoals: 3 Step Cards */}
-      <section className="space-y-6 pt-2">
-        <div className="text-center max-w-xl mx-auto space-y-1.5">
-          <span className="text-[#B45309] font-bold text-xs uppercase tracking-wider">
-            Admissions Flow
-          </span>
-          <h2 className="text-2xl sm:text-3xl font-bold text-[#1B4D3E]">
-            How to Use CareerGoals
-          </h2>
-          <p className="text-xs sm:text-sm text-[#5C6B63]">
-            Three provable steps from university discovery to official enrollment.
+      {/* How it works */}
+      <section className="space-y-6">
+        <h2 className="text-2xl font-bold sm:text-3xl">How it works</h2>
+        <ol className="grid gap-4 md:grid-cols-3">
+          {STEPS.map(({ title, text, path, icon: Icon }) => (
+            <li key={title}>
+              <Link to={path} className="surface flex h-full flex-col gap-3 p-6 text-ink transition-shadow hover:text-ink hover:shadow-float">
+                <span className="flex h-11 w-11 items-center justify-center rounded-xl bg-tint-soft text-tint">
+                  <Icon className="h-6 w-6" />
+                </span>
+                <h3 className="text-lg">{title}</h3>
+                <p className="text-sm text-muted">{text}</p>
+              </Link>
+            </li>
+          ))}
+        </ol>
+      </section>
+
+      {/* Privacy */}
+      <section className="surface flex flex-col gap-5 p-6 sm:flex-row sm:items-start sm:p-8">
+        <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-tint-soft text-tint">
+          <Lock className="h-6 w-6" />
+        </span>
+        <div className="space-y-2">
+          <h2 className="text-xl">Your profile stays private</h2>
+          <p className="max-w-3xl text-sm text-muted">
+            Your name, scores, budget and documents are never sent to an AI model. Only the question you type to Atlas
+            is. Your profile is saved to your own account, and you can delete everything from the account menu at any
+            time.
           </p>
         </div>
-
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
-          <div className="bg-white rounded-2xl p-6 border border-[#E6DFCF] shadow-xs space-y-3 hover:border-[#1B4D3E] transition-all">
-            <div className="w-8 h-8 rounded-full bg-[#1B4D3E] text-white flex items-center justify-center font-bold text-xs">
-              1
-            </div>
-            <h3 className="font-bold text-base text-[#1B4D3E]">1. Check Your Matches</h3>
-            <p className="text-xs text-[#5C6B63] leading-relaxed">
-              Input GPA, IELTS/GRE scores, and budget. Our mathematical match engine categorizes programs into transparent fit tiers without LLM guessing.
-            </p>
-          </div>
-
-          <div className="bg-white rounded-2xl p-6 border border-[#E6DFCF] shadow-xs space-y-3 hover:border-[#1B4D3E] transition-all">
-            <div className="w-8 h-8 rounded-full bg-[#1B4D3E] text-white flex items-center justify-center font-bold text-xs">
-              2
-            </div>
-            <h3 className="font-bold text-base text-[#1B4D3E]">2. Plan Backward from Deadlines</h3>
-            <p className="text-xs text-[#5C6B63] leading-relaxed">
-              Compute your exact preparation schedule backward from application submission and intake start dates for SOP, LORs, and visa.
-            </p>
-          </div>
-
-          <div className="bg-white rounded-2xl p-6 border border-[#E6DFCF] shadow-xs space-y-3 hover:border-[#1B4D3E] transition-all">
-            <div className="w-8 h-8 rounded-full bg-[#1B4D3E] text-white flex items-center justify-center font-bold text-xs">
-              3
-            </div>
-            <h3 className="font-bold text-base text-[#1B4D3E]">3. Track &amp; Re-verify</h3>
-            <p className="text-xs text-[#5C6B63] leading-relaxed">
-              Log applications with automated +1, +3, and +7 day check-ins. Daily crawlers audit university portals and flag admission rule changes.
-            </p>
-          </div>
-        </div>
       </section>
-
-      {/* 4. Four-Block Feature Strip: Warm Ivory & Deep Green Pillar Cards with Live Micro-Proof Widgets */}
-      <section className="flex overflow-x-auto pb-2 -mx-4 px-4 sm:mx-0 sm:px-0 sm:grid sm:grid-cols-2 lg:grid-cols-4 gap-4 scrollbar-none snap-x">
-        {/* Block 1: Verified Requirements */}
-        <div className="min-w-[260px] sm:min-w-0 snap-start bg-white rounded-xl p-5 sm:p-6 border border-[#E6DFCF] shadow-xs hover:shadow-md hover:border-[#1B4D3E] transition-all duration-200 flex flex-col justify-between group">
-          <div>
-            <div className="flex items-center justify-between mb-3">
-              <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-emerald-50 text-emerald-800 border border-emerald-200 text-[11px] font-semibold">
-                <ShieldCheck className="w-3.5 h-3.5 text-emerald-600" />
-                DAAD Portal
-              </span>
-              <span className="text-[10px] text-slate-500 font-medium">checked 15d ago</span>
-            </div>
-            <h3 className="font-semibold text-base mb-1 text-[#1B4D3E] transition-colors">
-              Verified requirements
-            </h3>
-            <p className="text-xs text-[#5C6B63] leading-relaxed">
-              Every fact links to its official source, with the date we last checked it. No crowdsourced guesses.
-            </p>
-          </div>
-        </div>
-
-        {/* Block 2: Live Change Detection */}
-        <div className="min-w-[260px] sm:min-w-0 snap-start bg-white rounded-xl p-5 sm:p-6 border border-[#E6DFCF] shadow-xs hover:shadow-md hover:border-[#1B4D3E] transition-all duration-200 flex flex-col justify-between group">
-          <div>
-            <div className="flex items-center justify-between mb-3">
-              <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-amber-50 text-amber-800 border border-amber-200 text-[11px] font-bold">
-                <AlertTriangle className="w-3.5 h-3.5 text-amber-600" />
-                Rule Changed
-              </span>
-              <span className="text-[10px] font-semibold text-slate-600">TUM: €6k Non-EU tuition</span>
-            </div>
-            <h3 className="font-semibold text-base mb-1 text-[#1B4D3E] transition-colors">
-              Live change detection
-            </h3>
-            <p className="text-xs text-[#5C6B63] leading-relaxed">
-              Automated crawlers audit portal rule changes daily. Instant alerts for revised criteria.
-            </p>
-          </div>
-        </div>
-
-        {/* Block 3: Planner & SOP Rubric */}
-        <div className="min-w-[260px] sm:min-w-0 snap-start bg-white rounded-xl p-5 sm:p-6 border border-[#E6DFCF] shadow-xs hover:shadow-md hover:border-[#1B4D3E] transition-all duration-200 flex flex-col justify-between group">
-          <div>
-            <div className="flex items-center justify-between mb-3">
-              <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-orange-50 text-[#FF5E00] border border-orange-200 text-[11px] font-bold">
-                8-Point Rubric
-              </span>
-              <span className="text-[10px] text-slate-500 font-medium">500w Cap • Anti-rewrite</span>
-            </div>
-            <h3 className="font-semibold text-base mb-1 text-[#1B4D3E] transition-colors">
-              Planner &amp; SOP rubric
-            </h3>
-            <p className="text-xs text-[#5C6B63] leading-relaxed">
-              Access university-specific prompts, word caps, and ethical anti-AI-rewrite checks.
-            </p>
-          </div>
-        </div>
-
-        {/* Block 4: Application Tracking */}
-        <div className="min-w-[260px] sm:min-w-0 snap-start bg-white rounded-xl p-5 sm:p-6 border border-[#E6DFCF] shadow-xs hover:shadow-md hover:border-[#1B4D3E] transition-all duration-200 flex flex-col justify-between group">
-          <div>
-            <div className="flex items-center gap-1.5 mb-3">
-              <span className="px-2 py-0.5 rounded bg-emerald-100 text-emerald-800 text-[10px] font-bold">Day +1</span>
-              <span className="px-2 py-0.5 rounded bg-emerald-100 text-emerald-800 text-[10px] font-bold">Day +3</span>
-              <span className="px-2 py-0.5 rounded bg-emerald-100 text-emerald-800 text-[10px] font-bold">Day +7</span>
-            </div>
-            <h3 className="font-semibold text-base mb-1 text-[#1B4D3E] transition-colors">
-              Application tracker
-            </h3>
-            <p className="text-xs text-[#5C6B63] leading-relaxed">
-              Milestone timeline and automated follow-ups. +1, +3, and +7 days check-ins post-submission.
-            </p>
-          </div>
-        </div>
-      </section>
-
-      {/* 5. A Three-Step "Shortlist to Submission" Section */}
-      <section className="bg-white rounded-2xl p-6 sm:p-10 border border-[#E6DFCF] shadow-xs space-y-8">
-        <div className="text-center max-w-2xl mx-auto space-y-2">
-          <span className="text-[#B45309] font-bold text-xs uppercase tracking-wider">
-            Clear Guidance Workflow
-          </span>
-          <h2 className="text-2xl sm:text-3xl font-semibold text-[#1B4D3E]">
-            From Shortlist to Submission in Three Steps
-          </h2>
-          <p className="text-[#5C6B63] text-sm">
-            A structured, transparent roadmap engineered for global master's applicants.
-          </p>
-        </div>
-
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-          {/* Step 1 */}
-          <div className="p-6 bg-[#F3EEE2] rounded-xl border border-[#E6DFCF] space-y-3 relative overflow-hidden">
-            <span className="text-3xl font-extrabold text-[#1B4D3E]/10 absolute top-4 right-4">
-              01
-            </span>
-            <div className="w-9 h-9 rounded-lg bg-[#1B4D3E] text-[#FAF7F0] flex items-center justify-center font-bold text-sm">
-              1
-            </div>
-            <h3 className="font-semibold text-base text-[#1B4D3E]">Deterministic Matching</h3>
-            <p className="text-xs text-[#5C6B63] leading-relaxed">
-              Input your GPA, test scores (IELTS/GRE), and budget. The mathematical engine evaluates criteria into transparent fit tiers (Strong, Possible, Reach, Prep needed) without LLM guessing.
-            </p>
-          </div>
-
-          {/* Step 2 */}
-          <div className="p-6 bg-[#F3EEE2] rounded-xl border border-[#E6DFCF] space-y-3 relative overflow-hidden">
-            <span className="text-3xl font-extrabold text-[#1B4D3E]/10 absolute top-4 right-4">
-              02
-            </span>
-            <div className="w-9 h-9 rounded-lg bg-[#1B4D3E] text-[#FAF7F0] flex items-center justify-center font-bold text-sm">
-              2
-            </div>
-            <h3 className="font-semibold text-base text-[#1B4D3E]">Requirements &amp; SOP Planner</h3>
-            <p className="text-xs text-[#5C6B63] leading-relaxed">
-              Access university-specific questions, exact word limits, and AI anti-rewrite guidelines. Craft authentic essays with an 8-point pre-submission analytical writing checker.
-            </p>
-          </div>
-
-          {/* Step 3 */}
-          <div className="p-6 bg-[#F3EEE2] rounded-xl border border-[#E6DFCF] space-y-3 relative overflow-hidden">
-            <span className="text-3xl font-extrabold text-[#1B4D3E]/10 absolute top-4 right-4">
-              03
-            </span>
-            <div className="w-9 h-9 rounded-lg bg-[#1B4D3E] text-[#FAF7F0] flex items-center justify-center font-bold text-sm">
-              3
-            </div>
-            <h3 className="font-semibold text-base text-[#1B4D3E]">Track &amp; Submit Confidently</h3>
-            <p className="text-xs text-[#5C6B63] leading-relaxed">
-              Log application progress, receive automated +1, +3, +7 day check-in reminders, confirm German blocked accounts or Irish visa funding, and execute rejection roadmaps if needed.
-            </p>
-          </div>
-        </div>
-      </section>
-
-      {/* R4 Privacy Pledge Card */}
-      <section className="bg-white rounded-xl border border-[#E6DFCF] shadow-xs p-6 sm:p-8">
-        <div className="flex flex-col sm:flex-row items-start gap-4">
-          <div className="p-3 bg-[#FAF7F0] text-[#1B4D3E] border border-[#E6DFCF] rounded-lg shrink-0">
-            <Lock className="w-6 h-6" />
-          </div>
-          <div className="space-y-2">
-            <div className="flex flex-wrap items-center gap-2">
-              <h2 className="text-base font-semibold text-[#1B4D3E]">
-                Student Privacy Commitment: No Personal Data Shared with AI
-              </h2>
-              <span className="bg-[#DCFCE7] text-[#16A34A] border border-[#86efac] text-[10px] px-2 py-0.5 rounded font-semibold">
-                R4 Invariant
-              </span>
-            </div>
-            <p className="text-[#5C6B63] text-xs leading-relaxed">
-              <strong className="text-[#2B3A33]">
-                No student personal data (such as your name, test scores, target countries, budget, or application documents) is ever transmitted to any external Large Language Model.
-              </strong>{' '}
-              Your profile is stored exclusively under your private Firestore UID.
-            </p>
-            <div className="flex flex-wrap items-center gap-x-6 gap-y-2 pt-1 text-xs text-[#5C6B63] font-medium">
-              <span className="flex items-center gap-1.5">
-                <CheckCircle2 className="w-3.5 h-3.5 text-[#16A34A]" /> 500-Character Universal Input Cap
-              </span>
-              <span className="flex items-center gap-1.5">
-                <CheckCircle2 className="w-3.5 h-3.5 text-[#16A34A]" /> Private UID Scoping
-              </span>
-              <span className="flex items-center gap-1.5">
-                <CheckCircle2 className="w-3.5 h-3.5 text-[#16A34A]" /> "Delete My Data" Right
-              </span>
-            </div>
-          </div>
-        </div>
-      </section>
-
     </div>
   );
 };

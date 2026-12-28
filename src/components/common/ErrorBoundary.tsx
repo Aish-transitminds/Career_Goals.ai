@@ -68,19 +68,19 @@ export class ErrorBoundary extends Component<Props, State> {
               </pre>
             )}
 
-            <div className="flex flex-col sm:flex-row gap-3 justify-center font-poppins">
+            <div className="flex flex-col sm:flex-row gap-3 justify-center">
               <button
                 onClick={this.handleReload}
-                className="inline-flex items-center justify-center px-4 py-2.5 rounded-[6px] text-sm font-semibold text-[#0B1026] bg-[#FF5E00] hover:bg-[#E65400] shadow-sm transition-colors"
+                className="inline-flex items-center justify-center px-4 py-2.5 rounded-xl text-sm font-semibold text-white bg-tint hover:bg-tint-dark shadow-sm transition-colors"
               >
-                <RefreshCw className="w-4 h-4 mr-2 text-[#0B1026]" />
+                <RefreshCw className="w-4 h-4 mr-2" />
                 Reload Application
               </button>
               <button
                 onClick={this.handleReset}
-                className="inline-flex items-center justify-center px-4 py-2.5 rounded-[6px] text-sm font-semibold text-white bg-[#0B1026] hover:bg-[#151B3A] transition-colors"
+                className="inline-flex items-center justify-center px-4 py-2.5 rounded-xl text-sm font-semibold text-white bg-tint hover:bg-tint-dark transition-colors"
               >
-                <Home className="w-4 h-4 mr-2 text-[#FF5E00]" />
+                <Home className="w-4 h-4 mr-2 text-tint" />
                 Return Home
               </button>
             </div>

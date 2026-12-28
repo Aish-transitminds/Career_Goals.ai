@@ -11,7 +11,7 @@
  */
 
 import React, { useState, useEffect, useRef } from 'react';
-import { useLocation, useNavigate } from 'react-router-dom';
+import { useNavigate } from 'react-router-dom';
 import { useCatalog } from '../../hooks/useCatalog';
 import { useAuth } from '../../hooks/useAuth';
 import { aiAssistantService, ChatMessage } from '../../services/aiAssistantService';
@@ -21,7 +21,6 @@ import {
   Compass,
   X,
   Send,
-  Sparkles,
   ExternalLink,
   ShieldCheck,
   AlertCircle,
@@ -74,9 +73,7 @@ function formatTimeAgo(dateStr?: string): string {
 export const AIAssistantWidget: React.FC = () => {
   const { universities, countries } = useCatalog();
   const { user, profile } = useAuth();
-  const location = useLocation();
   const navigate = useNavigate();
-  const isCountryGuidePage = location.pathname.startsWith('/countries');
 
   const [isOpen, setIsOpen] = useState<boolean>(false);
   const [inputText, setInputText] = useState<string>('');
@@ -249,10 +246,10 @@ export const AIAssistantWidget: React.FC = () => {
   ];
 
   return (
-    <div className={`fixed bottom-4 right-4 sm:bottom-6 sm:right-6 z-50${isCountryGuidePage ? ' atlas-widget--country-guide' : ''}`}>
+    <div className={`fixed right-4 z-50 sm:right-6 ${isOpen ? 'bottom-0 sm:bottom-6' : 'bottom-[calc(5rem+env(safe-area-inset-bottom))] lg:bottom-6'}`}>
       <style>{`
         .chat-bullet { position: relative; padding-left: 14px; margin: 2px 0; }
-        .chat-bullet::before { content: "•"; position: absolute; left: 2px; color: #FF5E00; }
+        .chat-bullet::before { content: "•"; position: absolute; left: 2px; color: #17594A; }
         .chat-bubble { white-space: normal; line-height: 1.5; }
         .chat-bubble strong { font-weight: 600; color: #0f172a; }
       `}</style>
@@ -261,21 +258,11 @@ export const AIAssistantWidget: React.FC = () => {
       {!isOpen && (
         <button
           onClick={() => setIsOpen(true)}
-          className={`group relative flex items-center justify-center w-14 h-14 rounded-full shadow-xl hover:shadow-2xl hover:scale-105 transition-all duration-200 focus:outline-none ${
-            isCountryGuidePage
-              ? 'bg-[#1B4D3C] hover:bg-[#153D30] text-white focus:ring-4 focus:ring-[#1B4D3C]/30'
-              : 'bg-[#FF5E00] hover:bg-[#E65400] text-[#0B1026] focus:ring-4 focus:ring-[#FF5E00]/30'
-          }`}
+          className="flex h-14 min-w-14 items-center justify-center gap-2 rounded-full bg-tint text-sm font-semibold text-white shadow-float hover:bg-tint-dark sm:px-5"
           aria-label="Open Atlas Admissions Guide"
         >
-          <Compass className={`w-7 h-7 ${isCountryGuidePage ? 'text-white' : 'text-[#0B1026]'}`} />
-          <span className="absolute -top-1 -right-1 flex h-4 w-4">
-            <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75" />
-            <span className="relative inline-flex rounded-full h-4 w-4 bg-emerald-500 border-2 border-white" />
-          </span>
-          <span className="absolute right-16 px-3 py-1.5 bg-[#0B1026] text-white text-xs font-semibold rounded-[6px] opacity-0 group-hover:opacity-100 transition-opacity whitespace-nowrap shadow-lg pointer-events-none">
-            Ask Atlas – Verified Guide
-          </span>
+          <Compass className="h-6 w-6" />
+          <span className="hidden sm:inline">Ask Atlas</span>
         </button>
       )}
 
@@ -284,32 +271,20 @@ export const AIAssistantWidget: React.FC = () => {
         <div
           role="dialog"
           aria-label="Atlas Admissions Guide"
-          className="fixed inset-x-0 bottom-0 sm:bottom-auto sm:relative sm:inset-auto w-full sm:w-[420px] h-[80vh] sm:h-[600px] max-h-[88vh] sm:max-h-[calc(100vh-4rem)] bg-white rounded-t-2xl sm:rounded-2xl shadow-2xl border border-slate-200 flex flex-col overflow-hidden animate-fadeIn font-poppins z-50"
+          className="fixed inset-x-0 bottom-0 sm:bottom-auto sm:relative sm:inset-auto w-full sm:w-[420px] h-[80vh] sm:h-[600px] max-h-[88vh] sm:max-h-[calc(100vh-4rem)] bg-white rounded-t-2xl sm:rounded-2xl shadow-float flex flex-col overflow-hidden animate-fadeIn z-50"
         >
           {/* Header */}
-          <div className="bg-[#0B1026] text-white p-3.5 flex items-center justify-between shadow-sm border-b border-[#151B3A]">
-            <div className="flex items-center space-x-2.5">
-              <div className="p-2 bg-white/10 rounded-[6px]">
-                <Compass className="w-5 h-5 text-[#FF5E00]" />
-              </div>
-              <div>
-                <h3 className="text-white font-bold text-sm tracking-tight flex items-center gap-1.5">
-                  Atlas
-                  <Sparkles className="w-3.5 h-3.5 text-[#FF5E00]" />
-                  <span className="text-[11px] font-normal text-slate-300">· Admissions Guide</span>
-                </h3>
-                <span className="inline-flex items-center gap-1 text-[10px] text-emerald-200 font-medium">
-                  <ShieldCheck className="w-3 h-3 text-emerald-300" />
-                  Every fact links to official source
-                </span>
-              </div>
+          <div className="flex items-center justify-between border-b border-line bg-white px-4 py-3">
+            <div>
+              <h3 className="text-base">Atlas</h3>
+              <p className="text-xs text-muted">Admissions guide for Germany, Ireland and the UK</p>
             </div>
 
             <div className="flex items-center space-x-1">
               <button
                 onClick={handleReset}
                 title="Reset conversation"
-                className="p-1.5 text-slate-300 hover:text-white hover:bg-white/10 rounded-[6px] transition-colors"
+                className="flex h-10 w-10 items-center justify-center rounded-full text-muted hover:bg-fill hover:text-ink"
                 aria-label="Reset conversation"
               >
                 <RotateCcw className="w-4 h-4" />
@@ -317,7 +292,7 @@ export const AIAssistantWidget: React.FC = () => {
               <button
                 onClick={() => setIsOpen(false)}
                 title="Close assistant"
-                className="p-1.5 text-slate-300 hover:text-white hover:bg-white/10 rounded-[6px] transition-colors"
+                className="flex h-10 w-10 items-center justify-center rounded-full text-muted hover:bg-fill hover:text-ink"
                 aria-label="Close assistant"
               >
                 <X className="w-5 h-5" />
@@ -326,13 +301,13 @@ export const AIAssistantWidget: React.FC = () => {
           </div>
 
           {/* Profile Awareness Control Strip */}
-          <div className="bg-slate-100 border-b border-slate-200 px-3 py-1.5 flex items-center justify-between text-[11px]">
+          <div className="bg-slate-100 border-b border-slate-200 px-3 py-1.5 flex items-center justify-between text-2xs">
             <div className="flex items-center gap-1.5 text-slate-700">
               {useProfileData ? (
                 <>
                   <UserCheck className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
                   <span className="font-medium truncate max-w-[240px]">
-                    Using profile: {profile?.exams?.ielts ? `IELTS ${profile.exams.ielts}` : 'Scores'} • {profile?.gpa ? `GPA ${profile.gpa}` : 'GPA'}
+                    {['Using your profile', profile?.exams?.ielts && `IELTS ${profile.exams.ielts}`, profile?.gpa && `GPA ${profile.gpa}`].filter(Boolean).join(' · ')}
                   </span>
                 </>
               ) : (
@@ -345,7 +320,7 @@ export const AIAssistantWidget: React.FC = () => {
             <button
               type="button"
               onClick={() => setUseProfileData(!useProfileData)}
-              className="px-2 py-0.5 rounded text-[10px] font-semibold transition-colors bg-white hover:bg-slate-200 text-slate-700 border border-slate-300"
+              className="px-2 py-0.5 rounded text-2xs font-semibold transition-colors bg-white hover:bg-slate-200 text-slate-700 border border-slate-300"
             >
               {useProfileData ? 'Turn off' : 'Turn on'}
             </button>
@@ -353,7 +328,7 @@ export const AIAssistantWidget: React.FC = () => {
 
           {/* Action problem notice */}
           {notice && (
-            <div role="status" className="bg-amber-50 border-b border-amber-200 px-3 py-2 flex items-center gap-2 text-[11px] text-amber-900 animate-fadeIn">
+            <div role="status" className="bg-amber-50 border-b border-amber-200 px-3 py-2 flex items-center gap-2 text-2xs text-amber-900 animate-fadeIn">
               <AlertCircle className="w-4 h-4 text-amber-600 shrink-0" />
               <span>{notice}</span>
             </div>
@@ -365,7 +340,7 @@ export const AIAssistantWidget: React.FC = () => {
               if (msg.isSystem) {
                 return (
                   <div key={msg.id} className="text-center my-2">
-                    <span className="inline-block px-3 py-1 bg-slate-200/80 text-slate-700 text-[11px] font-semibold rounded-full border border-slate-300/60 shadow-2xs">
+                    <span className="inline-block px-3 py-1 bg-slate-200/80 text-slate-700 text-2xs font-semibold rounded-full border border-slate-300/60 shadow-2xs">
                       {msg.content}
                     </span>
                   </div>
@@ -378,10 +353,10 @@ export const AIAssistantWidget: React.FC = () => {
               return (
                 <div key={msg.id} className={`flex ${isUser ? 'justify-end' : 'justify-start'}`}>
                   <div
-                    className={`max-w-[92%] rounded-[8px] p-3.5 shadow-xs space-y-2.5 ${
+                    className={`max-w-[92%] rounded-2xl px-4 py-3 space-y-2.5 ${
                       isUser
-                        ? 'bg-[#0B1026] text-white border border-[#151B3A]'
-                        : 'bg-white border border-slate-200 text-slate-800'
+                        ? 'bg-tint text-white'
+                        : 'bg-white text-ink'
                     }`}
                   >
                     {/* Bot Answer Header: Source Chip at TOP */}
@@ -391,7 +366,7 @@ export const AIAssistantWidget: React.FC = () => {
                           href={msg.sourceUrl || structured?.primarySource?.url}
                           target="_blank"
                           rel="noopener noreferrer"
-                          className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-emerald-50 text-emerald-800 border border-emerald-200 text-[11px] font-medium hover:bg-emerald-100 transition-colors shadow-2xs"
+                          className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-emerald-50 text-emerald-800 border border-emerald-200 text-2xs font-medium hover:bg-emerald-100 transition-colors shadow-2xs"
                         >
                           <ShieldCheck className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
                           <span className="font-bold">
@@ -408,7 +383,7 @@ export const AIAssistantWidget: React.FC = () => {
 
                     {/* Direct Answer (First 1-2 sentences) */}
                     {isUser ? (
-                      <div className="leading-relaxed whitespace-pre-wrap font-sans text-xs">{msg.content}</div>
+                      <div className="leading-relaxed whitespace-pre-wrap text-xs">{msg.content}</div>
                     ) : (
                       <div className="space-y-2.5">
                         {structured?.directAnswer && (
@@ -432,9 +407,9 @@ export const AIAssistantWidget: React.FC = () => {
 
                         {/* Labeled Detail List (Entry, Deadline, Fees, EMI) */}
                         {structured?.details && structured.details.length > 0 && (
-                          <div className="my-2 bg-slate-50 border border-slate-200 rounded-[6px] divide-y divide-slate-200 overflow-hidden">
+                          <div className="my-2 bg-slate-50 border border-slate-200 rounded-xl divide-y divide-slate-200 overflow-hidden">
                             {structured.details.map((row, idx) => (
-                              <div key={idx} className="flex justify-between items-center px-2.5 py-1.5 text-[11px]">
+                              <div key={idx} className="flex justify-between items-center px-2.5 py-1.5 text-2xs">
                                 <span className="font-medium text-slate-500">{row.label}</span>
                                 <span className="font-semibold text-slate-800 text-right truncate max-w-[200px]">
                                   {row.value}
@@ -452,15 +427,15 @@ export const AIAssistantWidget: React.FC = () => {
                                 key={idx}
                                 type="button"
                                 onClick={() => handleActionClick(action)}
-                                className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-[6px] text-[11px] font-semibold transition-all shadow-2xs ${
+                                className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-xl text-2xs font-semibold transition-all shadow-2xs ${
                                   action.id === 'open_portal'
                                     ? 'bg-amber-100 hover:bg-amber-200 text-amber-900 border border-amber-300'
-                                    : 'bg-orange-50 hover:bg-orange-100 text-[#FF5E00] border border-orange-200'
+                                    : 'bg-tint-soft hover:bg-tint-soft text-tint border border-tint/20'
                                 }`}
                               >
-                                {action.id === 'add_to_tracker' && <CheckCircle2 className="w-3 h-3 text-[#FF5E00]" />}
-                                {action.id === 'compare' && <Layers className="w-3 h-3 text-[#FF5E00]" />}
-                                {action.id === 'build_timeline' && <Calendar className="w-3 h-3 text-[#FF5E00]" />}
+                                {action.id === 'add_to_tracker' && <CheckCircle2 className="w-3 h-3 text-tint" />}
+                                {action.id === 'compare' && <Layers className="w-3 h-3 text-tint" />}
+                                {action.id === 'build_timeline' && <Calendar className="w-3 h-3 text-tint" />}
                                 {action.id === 'open_portal' && <ExternalLink className="w-3 h-3 text-amber-700" />}
                                 <span>{action.label}</span>
                               </button>
@@ -469,7 +444,7 @@ export const AIAssistantWidget: React.FC = () => {
                         )}
 
                         {/* Single Short Footer Note */}
-                        <div className="pt-2 border-t border-slate-100 text-[10px] text-slate-500 flex items-center gap-1.5">
+                        <div className="pt-2 border-t border-slate-100 text-2xs text-slate-500 flex items-center gap-1.5">
                           <AlertCircle className="w-3 h-3 text-slate-400 shrink-0" />
                           <span>Always confirm deadlines & test cutoffs on the official institution portal.</span>
                         </div>
@@ -482,11 +457,11 @@ export const AIAssistantWidget: React.FC = () => {
 
             {isTyping && (
               <div className="flex justify-start">
-                <div className="bg-white border border-slate-200 rounded-[6px] p-3 text-slate-500 text-xs flex items-center space-x-2">
-                  <span className="w-2 h-2 rounded-full bg-[#FF5E00] animate-pulse" />
-                  <span className="w-2 h-2 rounded-full bg-[#FF5E00] animate-pulse delay-150" />
-                  <span className="w-2 h-2 rounded-full bg-[#FF5E00] animate-pulse delay-300" />
-                  <span className="text-[11px] font-medium text-slate-500 ml-1">
+                <div className="bg-white border border-slate-200 rounded-xl p-3 text-slate-500 text-xs flex items-center space-x-2">
+                  <span className="w-2 h-2 rounded-full bg-tint animate-pulse" />
+                  <span className="w-2 h-2 rounded-full bg-tint animate-pulse delay-150" />
+                  <span className="w-2 h-2 rounded-full bg-tint animate-pulse delay-300" />
+                  <span className="text-2xs font-medium text-slate-500 ml-1">
                     Retrieving verified admissions facts...
                   </span>
                 </div>
@@ -503,7 +478,7 @@ export const AIAssistantWidget: React.FC = () => {
                 key={idx}
                 type="button"
                 onClick={() => handleSendMessage(prompt)}
-                className="px-2.5 py-1 rounded-full text-[11px] font-medium bg-white hover:bg-orange-50 text-slate-700 hover:text-[#FF5E00] border border-slate-200 hover:border-orange-300 transition-colors shrink-0 shadow-2xs"
+                className="px-2.5 py-1 rounded-full text-2xs font-medium bg-white hover:bg-tint-soft text-slate-700 hover:text-tint border border-slate-200 hover:border-tint/20 transition-colors shrink-0 shadow-2xs"
               >
                 {prompt}
               </button>
@@ -518,16 +493,17 @@ export const AIAssistantWidget: React.FC = () => {
                 value={inputText}
                 onChange={(e) => setInputText(e.target.value.slice(0, 500))}
                 onKeyDown={handleKeyDown}
-                placeholder="Ask about cutoffs, fees, deadlines, EMI (max 500 chars)..."
+                aria-label="Message Atlas"
+                placeholder="Ask about scores, fees or deadlines"
                 maxLength={500}
                 rows={2}
-                className="w-full resize-none p-2.5 pr-10 text-xs text-slate-800 placeholder-slate-400 bg-slate-50 rounded-[6px] border border-slate-200 focus:outline-none focus:ring-2 focus:ring-[#FF5E00] focus:bg-white transition-all"
+                className="w-full resize-none p-2.5 pr-10 text-xs text-slate-800 placeholder-slate-400 bg-slate-50 rounded-xl border border-slate-200 focus:ring-2 focus:ring-tint focus:bg-white transition-all"
               />
               <button
                 type="button"
                 disabled={!inputText.trim() || isTyping}
                 onClick={() => handleSendMessage()}
-                className="absolute right-2 bottom-2.5 p-1.5 rounded-[6px] bg-[#FF5E00] hover:bg-[#E65400] text-[#0B1026] disabled:opacity-40 transition-colors"
+                className="absolute right-2 bottom-2.5 p-1.5 rounded-xl bg-tint hover:bg-tint-dark text-white disabled:opacity-40 transition-colors"
                 aria-label="Send query"
               >
                 <Send className="w-3.5 h-3.5" />
@@ -535,8 +511,8 @@ export const AIAssistantWidget: React.FC = () => {
             </div>
 
             {/* Character counter shown ONLY after typing starts */}
-            <div className="flex items-center justify-between text-[11px] text-slate-600 px-1 font-sans">
-              <span className="text-[11px] text-slate-600 font-semibold">Press Enter ↵ to send</span>
+            <div className="flex items-center justify-between text-2xs text-slate-600 px-1">
+              <span className="text-2xs text-muted">Press Enter to send</span>
               {inputText.length > 0 && (
                 <span className={`font-mono font-bold ${inputText.length >= 480 ? 'text-rose-600' : 'text-slate-700'}`}>
                   {inputText.length} / 500

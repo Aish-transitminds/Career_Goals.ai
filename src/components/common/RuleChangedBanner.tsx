@@ -60,17 +60,17 @@ export const RuleChangedBanner: React.FC<RuleChangedBannerProps> = ({
                   : 'Admission Rule Change Detected'}
               </span>
               {demoSeeded ? (
-                <span className="bg-amber-200 text-amber-950 text-[10px] font-bold px-2 py-0.5 rounded-full uppercase tracking-wider border border-amber-300">
+                <span className="bg-amber-200 text-amber-950 text-2xs font-bold px-2 py-0.5 rounded-full border border-amber-300">
                   Demonstration Simulation &bull; Not Live Policy Change
                 </span>
               ) : (
-                <span className="bg-amber-200/80 text-amber-900 text-[10px] font-semibold px-2 py-0.5 rounded-full uppercase tracking-wider">
+                <span className="bg-amber-200/80 text-amber-900 text-2xs font-semibold px-2 py-0.5 rounded-full">
                   Verified Alert
                 </span>
               )}
             </div>
             {demoSeeded && (
-              <p className="text-[11px] text-amber-900/90 leading-tight">
+              <p className="text-2xs text-amber-900/90 leading-tight">
                 This record demonstrates AbroadPath AI's automated change-detection flow using seeded before/after values. It is a demonstration simulation, not an active verified policy change.
               </p>
             )}
@@ -98,7 +98,7 @@ export const RuleChangedBanner: React.FC<RuleChangedBannerProps> = ({
         </div>
 
         {lastChanged && (
-          <div className="flex items-center gap-1 text-[11px] text-amber-700 font-medium shrink-0 self-end sm:self-center">
+          <div className="flex items-center gap-1 text-2xs text-amber-700 font-medium shrink-0 self-end sm:self-center">
             <History className="w-3.5 h-3.5" />
             <span>Updated on {lastChanged}</span>
           </div>

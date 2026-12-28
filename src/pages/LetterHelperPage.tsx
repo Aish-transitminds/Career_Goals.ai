@@ -436,13 +436,13 @@ export const LetterHelperPage: React.FC = () => {
   return (
     <div className="planner-page space-y-8 max-w-6xl mx-auto pb-16">
       {/* 0. Top Navigation & Context Bar */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-slate-200 pb-4 font-poppins">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-slate-200 pb-4">
         <Link
           to="/matches"
-          className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-600 hover:text-[#FF5E00] transition-colors"
+          className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-600 hover:text-tint transition-colors"
         >
-          <ArrowLeft className="w-4 h-4 text-[#FF5E00]" />
-          <span>Back to Verified Matches</span>
+          <ArrowLeft className="w-4 h-4 text-tint" />
+          <span>Back to matches</span>
         </Link>
 
         {/* Programme & Intake Selector Controls */}
@@ -452,7 +452,7 @@ export const LetterHelperPage: React.FC = () => {
             <select
               value={selectedProgramId || 'general'}
               onChange={(e) => handleProgramChange(e.target.value)}
-              className="px-3 py-1.5 rounded-[6px] border border-slate-300 text-xs font-semibold text-slate-800 bg-white focus:outline-none focus:ring-2 focus:ring-[#FF5E00] shadow-2xs max-w-xs"
+              className="px-3 py-1.5 rounded-xl border border-slate-300 text-xs font-semibold text-slate-800 bg-white focus:ring-2 focus:ring-tint shadow-2xs max-w-xs"
             >
               <option value="general">Standard Framework (No specific programme)</option>
               <optgroup label="Verified Catalogue Programmes">
@@ -465,22 +465,19 @@ export const LetterHelperPage: React.FC = () => {
             </select>
           </div>
 
-          <div className="flex items-center gap-1 bg-slate-100 p-1 rounded-[6px] border border-slate-200">
-            <Calendar className="w-3.5 h-3.5 text-slate-500 ml-1.5" />
-            <span className="text-[11px] font-bold text-slate-500 uppercase px-1">Intake:</span>
+          <div className="flex items-center gap-2">
+            <span className="text-xs text-muted">Intake</span>
+            <div className="segmented" role="group" aria-label="Intake year">
             {['2026', '2027', '2028'].map((year) => (
               <button
                 key={year}
                 onClick={() => handleIntakeChange(year)}
-                className={`px-2.5 py-1 rounded-[4px] text-xs font-bold transition-all ${
-                  selectedIntake === year
-                    ? 'bg-[#0B1026] text-[#FF5E00] shadow-xs border border-[#151B3A]'
-                    : 'text-slate-600 hover:text-slate-900 hover:bg-slate-200'
-                }`}
+                aria-pressed={selectedIntake === year}
               >
                 {year}
               </button>
             ))}
+            </div>
           </div>
         </div>
       </div>
@@ -489,11 +486,11 @@ export const LetterHelperPage: React.FC = () => {
             <section className="planner-timeline bg-white rounded-2xl border border-slate-200 p-6 shadow-sm space-y-5">
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                 <div>
-                  <div className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-500 uppercase tracking-wider">
+                  <div className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-500">
                     <Clock className="w-3.5 h-3.5" />
                     <span>Backward Milestone Planner</span>
                   </div>
-                  <h2 className="text-xl sm:text-2xl font-bold text-[#1B4D3E] mt-1">
+                  <h2 className="text-xl sm:text-2xl font-bold text-ink mt-1">
                     Your application timeline
                   </h2>
                   <p className="text-sm text-slate-600 max-w-xl mt-1">
@@ -503,21 +500,21 @@ export const LetterHelperPage: React.FC = () => {
 
                 <div className="flex flex-wrap items-center gap-3 bg-slate-50 p-3 rounded-xl border border-slate-200">
                   <div>
-                    <label className="text-[11px] font-semibold text-slate-600 block mb-1">Application deadline</label>
+                    <label className="text-2xs font-semibold text-slate-600 block mb-1">Application deadline</label>
                     <input
                       type="date"
                       value={calcDeadline}
                       onChange={(e) => setCalcDeadline(e.target.value)}
-                      className="px-2.5 py-1.5 rounded-lg border border-slate-300 text-xs font-semibold bg-white text-slate-800 focus:outline-none focus:ring-1 focus:ring-[#1B4D3E]"
+                      className="px-2.5 py-1.5 rounded-lg border border-slate-300 text-xs font-semibold bg-white text-slate-800 focus:ring-1 focus:ring-tint"
                     />
                   </div>
                   <div>
-                    <label className="text-[11px] font-semibold text-slate-600 block mb-1">Intake start date</label>
+                    <label className="text-2xs font-semibold text-slate-600 block mb-1">Intake start date</label>
                     <input
                       type="date"
                       value={calcStartDate}
                       onChange={(e) => setCalcStartDate(e.target.value)}
-                      className="px-2.5 py-1.5 rounded-lg border border-slate-300 text-xs font-semibold bg-white text-slate-800 focus:outline-none focus:ring-1 focus:ring-[#1B4D3E]"
+                      className="px-2.5 py-1.5 rounded-lg border border-slate-300 text-xs font-semibold bg-white text-slate-800 focus:ring-1 focus:ring-tint"
                     />
                   </div>
                 </div>
@@ -599,20 +596,20 @@ export const LetterHelperPage: React.FC = () => {
 
       {/* 1. Programme-Specific Header Banner */}
       {selectedUniversity ? (
-        <div className="bg-white rounded-[8px] border border-slate-200 p-6 sm:p-8 shadow-sm space-y-6 hover:border-[#FF5E00] transition-colors font-poppins">
+        <div className="bg-white rounded-2xl border border-slate-200 p-6 sm:p-8 shadow-sm space-y-6 hover:border-tint transition-colors">
           {/* Top metadata tags */}
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="flex flex-wrap items-center gap-2">
-              <span className="inline-flex items-center gap-1 px-3 py-1 rounded-[4px] bg-[#1B4D3E] text-[#FAF7F0] text-xs font-bold uppercase tracking-wider">
-                <Globe className="w-3.5 h-3.5 text-[#F3C97E]" />
+              <span className="inline-flex items-center gap-1 px-3 py-1 rounded-lg bg-tint text-white text-xs font-bold">
+                <Globe className="w-3.5 h-3.5" />
                 <span>{countryName || selectedUniversity.countryId.toUpperCase()}</span>
               </span>
-              <span className="inline-flex items-center gap-1 px-3 py-1 rounded-[4px] bg-orange-50 text-[#0B1026] text-xs font-bold uppercase tracking-wider border border-orange-200">
-                <Calendar className="w-3.5 h-3.5 text-[#FF5E00]" />
+              <span className="inline-flex items-center gap-1 px-3 py-1 rounded-lg bg-tint-soft text-ink text-xs font-bold border border-tint/20">
+                <Calendar className="w-3.5 h-3.5 text-tint" />
                 <span>Intake: {selectedIntake}</span>
               </span>
               {selectedUniversity.demoSeeded && (
-                <span className="px-2.5 py-1 rounded-[4px] text-xs font-bold bg-amber-100 text-amber-950 border border-amber-300">
+                <span className="px-2.5 py-1 rounded-lg text-xs font-bold bg-amber-100 text-amber-950 border border-amber-300">
                   Demonstration Record &bull; Change-Detection Simulation
                 </span>
               )}
@@ -624,14 +621,14 @@ export const LetterHelperPage: React.FC = () => {
 
           {/* Institution & Programme Title */}
           <div className="space-y-1">
-            <div className="inline-flex items-center gap-2 px-3 py-0.5 rounded-[4px] bg-orange-50 text-[#0B1026] text-[11px] font-bold uppercase tracking-wider mb-1 border border-orange-200">
-              <FileText className="w-3.5 h-3.5 text-[#FF5E00]" />
+            <div className="inline-flex items-center gap-2 px-3 py-0.5 rounded-lg bg-tint-soft text-ink text-2xs font-bold mb-1 border border-tint/20">
+              <FileText className="w-3.5 h-3.5 text-tint" />
               Statement Requirements & Planner
             </div>
-            <h1 className="text-2xl sm:text-3xl font-extrabold text-[#0B1026] tracking-tight">
+            <h1 className="text-2xl sm:text-3xl font-bold text-ink tracking-tight">
               {selectedUniversity.name}
             </h1>
-            <p className="text-base sm:text-lg font-semibold text-[#FF5E00]">
+            <p className="text-base sm:text-lg font-semibold text-tint">
               {selectedUniversity.program}
             </p>
             <p className="text-xs text-slate-600 mt-1">
@@ -641,28 +638,28 @@ export const LetterHelperPage: React.FC = () => {
 
           {/* Demonstration disclaimer if demoSeeded */}
           {selectedUniversity.demoSeeded && (
-            <div className="p-4 bg-amber-50 border border-amber-300 rounded-[6px] text-xs text-amber-950 flex items-start gap-3">
+            <div className="p-4 bg-amber-50 border border-amber-300 rounded-xl text-xs text-amber-950 flex items-start gap-3">
               <Info className="w-5 h-5 text-amber-700 shrink-0 mt-0.5" />
               <div className="space-y-1">
-                <span className="font-bold text-amber-900 uppercase tracking-wide">
+                <span className="font-bold text-amber-900">
                   Demonstration Record Notice
                 </span>
                 <p className="leading-relaxed">
-                  This university record is seeded to demonstrate AbroadPath AI's change-detection pipeline. Admission requirements are based on historical aptitude criteria and should be confirmed directly on the official {selectedUniversity.name} application portal.
+                  This university record is seeded to demonstrate our change-detection pipeline. Admission requirements are based on historical aptitude criteria and should be confirmed directly on the official {selectedUniversity.name} application portal.
                 </p>
               </div>
             </div>
           )}
 
           {/* Official Requirements Summary */}
-          <div className="p-4 rounded-[6px] bg-slate-50 border border-slate-200 text-xs text-slate-700 space-y-2">
+          <div className="p-4 rounded-xl bg-slate-50 border border-slate-200 text-xs text-slate-700 space-y-2">
             <div className="flex items-center justify-between">
-              <span className="font-bold text-[#0B1026] uppercase tracking-wider flex items-center gap-1.5">
-                <FileText className="w-4 h-4 text-[#FF5E00]" />
+              <span className="font-bold text-ink flex items-center gap-1.5">
+                <FileText className="w-4 h-4 text-tint" />
                 Official Statement-Requirements Summary
               </span>
               {statementReq?.lastChecked && (
-                <span className="text-slate-500 text-[11px]">
+                <span className="text-slate-500 text-2xs">
                   Checked: <strong>{statementReq.lastChecked}</strong>
                   {statementReq.verifiedDate && ` • Verified: ${statementReq.verifiedDate}`}
                 </span>
@@ -676,10 +673,10 @@ export const LetterHelperPage: React.FC = () => {
 
           {/* Conflicting / Stale Disclaimers if applicable */}
           {status === 'Conflicting' && statementReq?.statusNotes && (
-            <div className="p-4 bg-rose-50 border-2 border-rose-300 rounded-[6px] text-xs text-rose-950 flex items-start gap-3">
+            <div className="p-4 bg-rose-50 border-2 border-rose-300 rounded-xl text-xs text-rose-950 flex items-start gap-3">
               <AlertOctagon className="w-5 h-5 text-rose-600 shrink-0 mt-0.5" />
               <div className="space-y-1">
-                <span className="font-bold text-rose-900 uppercase tracking-wide">
+                <span className="font-bold text-rose-900">
                   Conflicting Statement Instructions Detected
                 </span>
                 <p className="leading-relaxed">{statementReq.statusNotes}</p>
@@ -688,10 +685,10 @@ export const LetterHelperPage: React.FC = () => {
           )}
 
           {status === 'Stale' && statementReq?.statusNotes && (
-            <div className="p-4 bg-amber-50 border border-amber-300 rounded-[6px] text-xs text-amber-950 flex items-start gap-3">
+            <div className="p-4 bg-amber-50 border border-amber-300 rounded-xl text-xs text-amber-950 flex items-start gap-3">
               <Clock className="w-5 h-5 text-amber-700 shrink-0 mt-0.5" />
               <div className="space-y-1">
-                <span className="font-bold text-amber-900 uppercase tracking-wide">
+                <span className="font-bold text-amber-900">
                   Requirements Pending Annual Re-Verification
                 </span>
                 <p className="leading-relaxed">{statementReq.statusNotes}</p>
@@ -700,10 +697,10 @@ export const LetterHelperPage: React.FC = () => {
           )}
 
           {status === 'Unknown' && (
-            <div className="p-4 bg-slate-100 border border-slate-300 rounded-[6px] text-xs text-slate-800 flex items-start gap-3">
+            <div className="p-4 bg-slate-100 border border-slate-300 rounded-xl text-xs text-slate-800 flex items-start gap-3">
               <HelpCircle className="w-5 h-5 text-slate-500 shrink-0 mt-0.5" />
               <div className="space-y-1">
-                <span className="font-bold text-slate-900 uppercase tracking-wide">
+                <span className="font-bold text-slate-900">
                   Status: Not Confirmed
                 </span>
                 <p className="leading-relaxed">
@@ -716,24 +713,24 @@ export const LetterHelperPage: React.FC = () => {
           {/* 7 Core Requirement Fields Grid */}
           <div className="space-y-3 pt-2">
             <div className="flex items-center justify-between border-b border-slate-100 pb-2">
-              <h2 className="text-xs font-bold text-[#0B1026] uppercase tracking-wider flex items-center gap-1.5">
-                <Info className="w-4 h-4 text-[#FF5E00]" />
+              <h2 className="text-xs font-bold text-ink flex items-center gap-1.5">
+                <Info className="w-4 h-4 text-tint" />
                 Programme-Specific Requirements Breakdown
               </h2>
-              <span className="text-[11px] text-slate-400">Values unconfirmed by source remain 'Not confirmed'</span>
+              <span className="text-2xs text-slate-400">Values unconfirmed by source remain 'Not confirmed'</span>
             </div>
 
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3 text-xs">
               {/* Field 1: Document Type */}
-              <div className="p-3.5 rounded-[6px] bg-slate-50 border border-slate-200 space-y-1">
-                <span className="text-slate-500 font-semibold block text-[11px] uppercase tracking-wide">
+              <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-200 space-y-1">
+                <span className="text-slate-500 font-semibold block text-2xs">
                   Document Type
                 </span>
-                <span className="font-bold text-[#0B1026] block text-sm">
+                <span className="font-bold text-ink block text-sm">
                   {statementReq?.documentType || 'Not confirmed'}
                 </span>
                 {statementReq?.documentType && statementReq.documentType !== 'Statement of Purpose' && (
-                  <span className="text-[11px] text-[#FF5E00] font-semibold block">
+                  <span className="text-2xs text-tint font-semibold block">
                     {statementReq.documentType === 'Not required'
                       ? 'No statement evaluated for admission'
                       : `Programme specifies a ${statementReq.documentType}`}
@@ -742,18 +739,18 @@ export const LetterHelperPage: React.FC = () => {
               </div>
 
               {/* Field 2: Mandatory / Required */}
-              <div className="p-3.5 rounded-[6px] bg-slate-50 border border-slate-200 space-y-1">
-                <span className="text-slate-500 font-semibold block text-[11px] uppercase tracking-wide">
+              <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-200 space-y-1">
+                <span className="text-slate-500 font-semibold block text-2xs">
                   Mandatory Status
                 </span>
-                <span className="font-bold text-[#0B1026] block text-sm">
+                <span className="font-bold text-ink block text-sm">
                   {statementReq?.required === true
                     ? 'Required Document'
                     : statementReq?.required === false
                     ? 'Not Required / Waived'
                     : 'Not confirmed'}
                 </span>
-                <span className="text-[11px] text-slate-500 block">
+                <span className="text-2xs text-slate-500 block">
                   {statementReq?.required === true
                     ? 'Required for complete submission dossier'
                     : statementReq?.required === false
@@ -763,53 +760,53 @@ export const LetterHelperPage: React.FC = () => {
               </div>
 
               {/* Field 3: Word, Character or Page Limit */}
-              <div className="p-3.5 rounded-[6px] bg-slate-50 border border-slate-200 space-y-1">
-                <span className="text-slate-500 font-semibold block text-[11px] uppercase tracking-wide">
+              <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-200 space-y-1">
+                <span className="text-slate-500 font-semibold block text-2xs">
                   Length / Page Limit
                 </span>
-                <span className="font-bold text-[#0B1026] block text-sm">
+                <span className="font-bold text-ink block text-sm">
                   {statementReq?.lengthLimit || 'Not confirmed'}
                 </span>
-                <span className="text-[11px] text-slate-500 block">
+                <span className="text-2xs text-slate-500 block">
                   Strictly respect length constraints to avoid disqualification.
                 </span>
               </div>
 
               {/* Field 4: Submission Method */}
-              <div className="p-3.5 rounded-[6px] bg-slate-50 border border-slate-200 space-y-1">
-                <span className="text-slate-500 font-semibold block text-[11px] uppercase tracking-wide">
+              <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-200 space-y-1">
+                <span className="text-slate-500 font-semibold block text-2xs">
                   Submission Method
                 </span>
-                <span className="font-bold text-[#0B1026] block text-sm">
+                <span className="font-bold text-ink block text-sm">
                   {statementReq?.submissionMethod || 'Not confirmed'}
                 </span>
-                <span className="text-[11px] text-slate-500 block">
+                <span className="text-2xs text-slate-500 block">
                   Upload destination prescribed by university portal.
                 </span>
               </div>
 
               {/* Field 5: Formatting & File Specs */}
-              <div className="p-3.5 rounded-[6px] bg-slate-50 border border-slate-200 space-y-1">
-                <span className="text-slate-500 font-semibold block text-[11px] uppercase tracking-wide">
+              <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-200 space-y-1">
+                <span className="text-slate-500 font-semibold block text-2xs">
                   Formatting & File Specs
                 </span>
-                <span className="font-bold text-[#0B1026] block text-sm">
+                <span className="font-bold text-ink block text-sm">
                   {statementReq?.formattingRequirements || 'Not confirmed'}
                 </span>
-                <span className="text-[11px] text-slate-500 block">
+                <span className="text-2xs text-slate-500 block">
                   Preserve clean margins and selectable text in PDF.
                 </span>
               </div>
 
               {/* Field 6: AI-Use / Disclosure Policy */}
-              <div className="p-3.5 rounded-[6px] bg-slate-50 border border-slate-200 space-y-1">
-                <span className="text-slate-500 font-semibold block text-[11px] uppercase tracking-wide">
+              <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-200 space-y-1">
+                <span className="text-slate-500 font-semibold block text-2xs">
                   AI-Use & Disclosure Policy
                 </span>
-                <span className="font-bold text-[#0B1026] block text-sm">
+                <span className="font-bold text-ink block text-sm">
                   {statementReq?.aiPolicy ? 'Policy Prescribed' : 'Not confirmed'}
                 </span>
-                <span className="text-[11px] text-slate-600 block leading-tight">
+                <span className="text-2xs text-slate-600 block leading-tight">
                   {statementReq?.aiPolicy || 'Follow standard institutional academic integrity regulations.'}
                 </span>
               </div>
@@ -817,8 +814,8 @@ export const LetterHelperPage: React.FC = () => {
 
             {/* Assessment Criteria (if available) */}
             {statementReq?.assessmentCriteria && statementReq.assessmentCriteria.length > 0 && (
-              <div className="p-4 bg-orange-50/60 rounded-[6px] border border-orange-200 text-xs text-[#0B1026] space-y-1.5">
-                <span className="font-bold text-[#0B1026] uppercase tracking-wide block">
+              <div className="p-4 bg-tint-soft/60 rounded-xl border border-tint/20 text-xs text-ink space-y-1.5">
+                <span className="font-bold text-ink block">
                   Department Evaluation & Assessment Criteria
                 </span>
                 <ul className="space-y-1 pl-4 list-disc text-slate-700">
@@ -833,8 +830,8 @@ export const LetterHelperPage: React.FC = () => {
 
             {/* General University Guidance (Distinguished from programme rules) */}
             {statementReq?.generalGuidance && (
-              <div className="p-4 bg-slate-50 rounded-[6px] border border-slate-200 text-xs text-slate-700 space-y-1">
-                <span className="font-bold text-slate-800 uppercase tracking-wide flex items-center gap-1.5">
+              <div className="p-4 bg-slate-50 rounded-xl border border-slate-200 text-xs text-slate-700 space-y-1">
+                <span className="font-bold text-slate-800 flex items-center gap-1.5">
                   <Lightbulb className="w-3.5 h-3.5 text-amber-500" />
                   General University Advice (Non-binding recommendation, distinct from programme-specific rules)
                 </span>
@@ -851,10 +848,10 @@ export const LetterHelperPage: React.FC = () => {
                     href={selectedUniversity.sourceUrl}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="text-[#FF5E00] hover:text-[#E65400] font-semibold underline inline-flex items-center gap-1"
+                    className="text-tint hover:text-tint-dark font-semibold underline inline-flex items-center gap-1"
                   >
                     <span>{selectedUniversity.name} Official Admission Page</span>
-                    <ExternalLink className="w-3 h-3 text-[#FF5E00]" />
+                    <ExternalLink className="w-3 h-3 text-tint" />
                   </a>
                 ) : (
                   <span>Official university website</span>
@@ -865,41 +862,41 @@ export const LetterHelperPage: React.FC = () => {
                 href={selectedUniversity.portalUrl}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-[6px] border border-slate-300 text-slate-700 hover:text-[#FF5E00] hover:border-[#FF5E00] text-xs font-semibold transition-colors self-start sm:self-auto"
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-slate-300 text-slate-700 hover:text-tint hover:border-tint text-xs font-semibold transition-colors self-start sm:self-auto"
               >
                 <span>Launch Official Application Portal</span>
-                <ExternalLink className="w-3.5 h-3.5 text-[#0B1026]" />
+                <ExternalLink className="w-3.5 h-3.5" />
               </a>
             </div>
           </div>
         </div>
       ) : (
         /* General Header when no specific programme is selected */
-        <div className="bg-white rounded-[8px] border border-[#E6DFCF] p-6 sm:p-8 shadow-xs space-y-4 hover:border-[#1B4D3E] transition-colors font-poppins">
-          <div className="inline-flex items-center gap-2 px-3.5 py-1 rounded-[4px] bg-[#1B4D3E] text-[#FAF7F0] text-xs font-bold uppercase tracking-wider">
-            <FileText className="w-4 h-4 text-[#F3C97E]" />
+        <div className="bg-white rounded-2xl border border-line p-6 sm:p-8 shadow-xs space-y-4 hover:border-tint transition-colors">
+          <div className="inline-flex items-center gap-2 px-3.5 py-1 rounded-lg bg-tint text-white text-xs font-bold">
+            <FileText className="w-4 h-4 text-gold" />
             General Academic Structural Framework &bull; Authentic Student Voice
           </div>
-          <h1 className="text-2xl sm:text-4xl font-extrabold text-[#1B4D3E] tracking-tight">
+          <h1 className="text-2xl sm:text-4xl font-bold text-ink tracking-tight">
             Statement Requirements & Planner
           </h1>
-          <p className="text-[#5C6B63] text-sm sm:text-base max-w-3xl leading-relaxed">
+          <p className="text-muted text-sm sm:text-base max-w-3xl leading-relaxed">
             Check official statement requirements for your selected university programme and plan your own application statement.
           </p>
         </div>
       )}
 
       {/* 2. STRICT NON-AI COMPLIANCE PLEDGE & LOCAL STORAGE NOTICE */}
-      <div className="p-5 bg-amber-50/90 rounded-[8px] border-2 border-amber-300 text-xs text-amber-950 flex flex-col sm:flex-row items-start gap-4 shadow-sm font-poppins">
-        <div className="p-2.5 rounded-[6px] bg-amber-100 text-amber-800 shrink-0">
+      <div className="p-5 bg-amber-50/90 rounded-2xl border-2 border-amber-300 text-xs text-amber-950 flex flex-col sm:flex-row items-start gap-4 shadow-sm">
+        <div className="p-2.5 rounded-xl bg-amber-100 text-amber-800 shrink-0">
           <Lock className="w-6 h-6 text-amber-700" />
         </div>
         <div className="space-y-1.5 flex-1">
           <div className="flex flex-wrap items-center gap-2">
-            <span className="font-extrabold text-sm uppercase tracking-wide text-amber-900">
+            <span className="font-bold text-sm text-amber-900">
               Strict Policy: Zero AI-Generated Letter Text &bull; Private Local Scratchpad
             </span>
-            <span className="px-2 py-0.5 rounded-[4px] bg-amber-200/90 text-[10px] font-bold text-amber-900">
+            <span className="px-2 py-0.5 rounded-lg bg-amber-200/90 text-2xs font-bold text-amber-900">
               Browser-Only
             </span>
           </div>
@@ -913,10 +910,10 @@ export const LetterHelperPage: React.FC = () => {
 
       {/* 3. NOT REQUIRED NOTIFICATION (e.g. RWTH Aachen) */}
       {selectedUniversity && statementReq?.required === false && (
-        <div className="p-5 bg-slate-50 border border-slate-200 rounded-[8px] text-xs text-[#0B1026] flex items-start gap-3 font-poppins">
-          <Info className="w-5 h-5 text-[#FF5E00] shrink-0 mt-0.5" />
+        <div className="p-5 bg-slate-50 border border-slate-200 rounded-2xl text-xs text-ink flex items-start gap-3">
+          <Info className="w-5 h-5 text-tint shrink-0 mt-0.5" />
           <div className="space-y-1">
-            <span className="font-bold text-[#0B1026] uppercase tracking-wide">
+            <span className="font-bold text-ink">
               Document Not Evaluated for This Programme
             </span>
             <p className="leading-relaxed text-slate-600">
@@ -930,17 +927,17 @@ export const LetterHelperPage: React.FC = () => {
       {/* 4. PLANNING WORKSPACE */}
       <div className="planner-workspace space-y-6">
         {/* Workspace Toolbar */}
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-[#E6DFCF] pb-3">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-line pb-3">
           <div>
-            <h2 className="text-xl font-bold text-[#1B4D3E] flex items-center gap-2">
-              <Sparkles className="w-5 h-5 text-[#B45309]" />
+            <h2 className="text-xl font-bold text-ink flex items-center gap-2">
+              <Sparkles className="w-5 h-5 text-gold" />
               <span>
                 {hasSpecificQuestions
                   ? 'Programme-Prescribed Questions (Primary Focus)'
                   : 'SOP Structural Framework (6 Core Sections)'}
               </span>
             </h2>
-            <p className="text-xs text-[#5C6B63] mt-0.5">
+            <p className="text-xs text-muted mt-0.5">
               Draft your outline notes in the local scratchpad (max 500 chars per block). Saved in your browser.
             </p>
           </div>
@@ -948,9 +945,9 @@ export const LetterHelperPage: React.FC = () => {
           <div className="flex items-center gap-2">
             <button
               onClick={copyAllDrafts}
-              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-[6px] bg-white hover:bg-[#F3EEE2] text-[#1B4D3E] border border-[#E6DFCF] text-xs font-semibold transition-colors"
+              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-white hover:bg-fill text-tint border border-line text-xs font-semibold transition-colors"
             >
-              {copiedAll ? <Check className="w-4 h-4 text-[#1B4D3E]" /> : <Copy className="w-4 h-4 text-[#1B4D3E]" />}
+              {copiedAll ? <Check className="w-4 h-4 text-tint" /> : <Copy className="w-4 h-4 text-tint" />}
               <span>{copiedAll ? 'All Drafts Copied' : 'Export All Drafts'}</span>
             </button>
           </div>
@@ -984,11 +981,11 @@ export const LetterHelperPage: React.FC = () => {
         {/* 4A. Programme-Specific Questions (Prioritised if prescribed) */}
         {hasSpecificQuestions && statementReq?.specificQuestions && (
           <div className="space-y-4">
-            <div className="p-3 bg-orange-50 border border-orange-200 rounded-[6px] text-xs text-[#0B1026] flex items-center justify-between">
+            <div className="p-3 bg-tint-soft border border-tint/20 rounded-xl text-xs text-ink flex items-center justify-between">
               <span className="font-semibold">
                 This programme prescribes <strong>{statementReq.specificQuestions.length} specific questions</strong>. Prioritise these prompts before general sections.
               </span>
-              <span className="text-[11px] font-bold text-[#FF5E00] uppercase">Programme Priority</span>
+              <span className="text-2xs font-bold text-tint">Programme Priority</span>
             </div>
 
             <div className="space-y-4">
@@ -1002,9 +999,9 @@ export const LetterHelperPage: React.FC = () => {
                   <div
                     key={q.id}
                     id={`planner-section-q_${idx}`}
-                    className={`scroll-mt-24 bg-white rounded-[6px] border transition-all ${
+                    className={`scroll-mt-24 bg-white rounded-xl border transition-all ${
                       isExpanded
-                        ? 'border-[#FF5E00] shadow-md ring-1 ring-[#FF5E00]/20'
+                        ? 'border-tint shadow-md ring-1 ring-tint/20'
                         : 'border-slate-200 hover:border-slate-300'
                     }`}
                   >
@@ -1014,19 +1011,19 @@ export const LetterHelperPage: React.FC = () => {
                     >
                       <div className="space-y-1">
                         <div className="flex items-center gap-2">
-                          <span className="px-2 py-0.5 rounded-[4px] bg-[#0B1026] text-[#FF5E00] text-[11px] font-bold">
+                          <span className="px-2 py-0.5 rounded-lg bg-tint text-white text-2xs font-bold">
                             Question {idx + 1}
                           </span>
                           {q.required !== false && (
-                            <span className="text-[10px] font-bold text-rose-600 uppercase">Required</span>
+                            <span className="text-2xs font-bold text-rose-600">Required</span>
                           )}
                           {q.wordLimit && (
-                            <span className="text-[11px] text-slate-500 font-medium">
+                            <span className="text-2xs text-slate-500 font-medium">
                               &bull; Limit: {q.wordLimit}
                             </span>
                           )}
                         </div>
-                        <h3 className="font-extrabold text-[#0B1026] text-base sm:text-lg pt-1">
+                        <h3 className="font-bold text-ink text-base sm:text-lg pt-1">
                           {q.question}
                         </h3>
                         {q.guidance && (
@@ -1038,7 +1035,7 @@ export const LetterHelperPage: React.FC = () => {
 
                       <div className="flex items-center gap-3 shrink-0 mt-1">
                         {draftText.length > 0 && (
-                          <span className="hidden sm:inline-block px-2.5 py-1 rounded-full text-[11px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200">
+                          <span className="hidden sm:inline-block px-2.5 py-1 rounded-full text-2xs font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200">
                             {charCount} chars
                           </span>
                         )}
@@ -1066,12 +1063,12 @@ export const LetterHelperPage: React.FC = () => {
                         </aside>
                         <div className="planner-writing space-y-2">
                           <div className="flex items-center justify-between gap-3">
-                            <label className="text-xs font-bold text-slate-800 uppercase tracking-wider">
+                            <label className="text-xs font-bold text-slate-800">
                               Your writing plan
                             </label>
                             <div className="flex items-center gap-3">
                               <span
-                                className={`text-[11px] font-semibold ${
+                                className={`text-2xs font-semibold ${
                                   charCount >= 480 ? 'text-rose-600' : 'text-slate-500'
                                 }`}
                               >
@@ -1080,12 +1077,12 @@ export const LetterHelperPage: React.FC = () => {
                               <button
                                 type="button"
                                 onClick={() => copySectionDraft(draftKey)}
-                                className="inline-flex items-center gap-1 text-[11px] font-bold text-[#FF5E00] hover:text-[#E65400]"
+                                className="inline-flex items-center gap-1 text-2xs font-bold text-tint hover:text-tint-dark"
                               >
                                 {copiedDraftId === draftKey ? (
                                   <Check className="w-3 h-3 text-emerald-600" />
                                 ) : (
-                                  <Copy className="w-3 h-3 text-[#FF5E00]" />
+                                  <Copy className="w-3 h-3 text-tint" />
                                 )}
                                 <span>{copiedDraftId === draftKey ? 'Copied' : 'Copy'}</span>
                               </button>
@@ -1098,9 +1095,9 @@ export const LetterHelperPage: React.FC = () => {
                             placeholder={`Draft your key points for Question ${idx + 1} here...`}
                             maxLength={500}
                             rows={8}
-                            className="w-full p-4 rounded-[6px] border border-slate-300 text-xs text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-[#FF5E00] focus:border-transparent transition-all font-sans"
+                            className="w-full p-4 rounded-xl border border-slate-300 text-xs text-slate-800 placeholder-slate-400 focus:ring-2 focus:ring-tint focus:border-transparent transition-all"
                           />
-                          <p className="text-[11px] text-slate-500">
+                          <p className="text-2xs text-slate-500">
                             Saved locally in your browser for this programme. Strictly private.
                           </p>
                         </div>
@@ -1115,7 +1112,7 @@ export const LetterHelperPage: React.FC = () => {
             <div className="pt-2">
               <button
                 onClick={() => setShowFrameworkWhenQuestionsExist(!showFrameworkWhenQuestionsExist)}
-                className="inline-flex items-center gap-2 text-xs font-semibold text-[#0B1026] bg-[#FF5E00] hover:bg-[#E65400] px-4 py-2.5 rounded-[6px] transition-all shadow-sm"
+                className="inline-flex items-center gap-2 text-xs font-semibold text-white bg-tint hover:bg-tint-dark px-4 py-2.5 rounded-xl transition-all shadow-sm"
               >
                 <span>
                   {showFrameworkWhenQuestionsExist
@@ -1123,9 +1120,9 @@ export const LetterHelperPage: React.FC = () => {
                     : 'Show Standard 6-Section Framework (Optional Reference Guidance)'}
                 </span>
                 {showFrameworkWhenQuestionsExist ? (
-                  <ChevronUp className="w-4 h-4 text-[#0B1026]" />
+                  <ChevronUp className="w-4 h-4" />
                 ) : (
-                  <ChevronDown className="w-4 h-4 text-[#0B1026]" />
+                  <ChevronDown className="w-4 h-4" />
                 )}
               </button>
             </div>
@@ -1136,7 +1133,7 @@ export const LetterHelperPage: React.FC = () => {
         {(!hasSpecificQuestions || showFrameworkWhenQuestionsExist) && (
           <div className="space-y-4 pt-2">
             {hasSpecificQuestions && (
-              <div className="text-xs font-bold text-slate-500 uppercase tracking-wider px-1">
+              <div className="text-xs font-bold text-slate-500 px-1">
                 Optional Reference Framework (Generic 6 Sections)
               </div>
             )}
@@ -1151,9 +1148,9 @@ export const LetterHelperPage: React.FC = () => {
                   <div
                     key={sec.id}
                     id={`planner-section-${sec.id}`}
-                    className={`scroll-mt-24 bg-white rounded-[6px] border transition-all ${
+                    className={`scroll-mt-24 bg-white rounded-xl border transition-all ${
                       isExpanded
-                        ? 'border-[#FF5E00] shadow-md ring-1 ring-[#FF5E00]/20'
+                        ? 'border-tint shadow-md ring-1 ring-tint/20'
                         : 'border-slate-200 hover:border-slate-300'
                     }`}
                   >
@@ -1162,7 +1159,7 @@ export const LetterHelperPage: React.FC = () => {
                       className="w-full p-5 sm:p-6 text-left flex items-center justify-between gap-4"
                     >
                       <div className="space-y-1">
-                        <h3 className="font-extrabold text-[#0B1026] text-base sm:text-lg">
+                        <h3 className="font-bold text-ink text-base sm:text-lg">
                           {sec.title}
                         </h3>
                         <p className="text-xs text-slate-500 font-medium leading-relaxed">
@@ -1171,7 +1168,7 @@ export const LetterHelperPage: React.FC = () => {
                       </div>
                       <div className="flex items-center gap-3 shrink-0">
                         {draftText.length > 0 && (
-                          <span className="hidden sm:inline-block px-2.5 py-1 rounded-full text-[11px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200">
+                          <span className="hidden sm:inline-block px-2.5 py-1 rounded-full text-2xs font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200">
                             {charCount} chars drafted
                           </span>
                         )}
@@ -1252,7 +1249,7 @@ export const LetterHelperPage: React.FC = () => {
                             </label>
                             <div className="flex items-center gap-3">
                               <span
-                                className={`text-[11px] font-semibold ${
+                                className={`text-2xs font-semibold ${
                                   charCount >= 480 ? 'text-rose-600' : 'text-slate-500'
                                 }`}
                               >
@@ -1261,12 +1258,12 @@ export const LetterHelperPage: React.FC = () => {
                               <button
                                 type="button"
                                 onClick={() => copySectionDraft(sec.id)}
-                                className="inline-flex items-center gap-1 text-[11px] font-bold text-[#FF5E00] hover:text-[#E65400]"
+                                className="inline-flex items-center gap-1 text-2xs font-bold text-tint hover:text-tint-dark"
                               >
                                 {copiedDraftId === sec.id ? (
                                   <Check className="w-3 h-3 text-emerald-600" />
                                 ) : (
-                                  <Copy className="w-3 h-3 text-[#FF5E00]" />
+                                  <Copy className="w-3 h-3 text-tint" />
                                 )}
                                 <span>{copiedDraftId === sec.id ? 'Copied' : 'Copy'}</span>
                               </button>
@@ -1279,9 +1276,9 @@ export const LetterHelperPage: React.FC = () => {
                             placeholder={`Draft your key points for ${sec.title.toLowerCase()} here...`}
                             maxLength={500}
                             rows={16}
-                            className="w-full p-4 rounded-[6px] border border-slate-300 text-xs text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-[#FF5E00] focus:border-transparent transition-all font-sans"
+                            className="w-full p-4 rounded-xl border border-slate-300 text-xs text-slate-800 placeholder-slate-400 focus:ring-2 focus:ring-tint focus:border-transparent transition-all"
                           />
-                          <p className="text-[11px] text-slate-500">
+                          <p className="text-2xs text-slate-500">
                             Saved locally in your browser. Strictly confidential; never sent to any LLM or external server.
                           </p>
                         </div>
@@ -1296,11 +1293,11 @@ export const LetterHelperPage: React.FC = () => {
       </div>
 
       {/* 5. Pre-Submission Quality Checklist (8-Point) */}
-      <div className="bg-white rounded-[8px] border border-slate-200 p-6 sm:p-8 shadow-sm space-y-6 hover:border-[#FF5E00] transition-colors font-poppins">
+      <div className="bg-white rounded-2xl border border-slate-200 p-6 sm:p-8 shadow-sm space-y-6 hover:border-tint transition-colors">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-100 pb-4">
           <div>
-            <h2 className="text-xl font-bold text-[#0B1026] flex items-center gap-2">
-              <ShieldCheck className="w-5 h-5 text-[#FF5E00]" />
+            <h2 className="text-xl font-bold text-ink flex items-center gap-2">
+              <ShieldCheck className="w-5 h-5 text-tint" />
               Pre-Submission Quality Checklist
             </h2>
             <p className="text-xs text-slate-500 mt-0.5">
@@ -1310,14 +1307,14 @@ export const LetterHelperPage: React.FC = () => {
 
           <div className="flex items-center gap-3 self-start sm:self-center">
             <div className="text-right">
-              <span className="text-xs font-bold text-[#0B1026]">
+              <span className="text-xs font-bold text-ink">
                 {completedCount} of {totalCount}
               </span>
               <span className="text-xs text-slate-500"> checks passed</span>
             </div>
             <div className="w-20 bg-slate-100 h-2.5 rounded-full overflow-hidden border border-slate-200">
               <div
-                className="bg-[#FF5E00] h-full transition-all duration-300"
+                className="bg-tint h-full transition-all duration-300"
                 style={{ width: `${progressPercent}%` }}
               />
             </div>
@@ -1375,7 +1372,7 @@ export const LetterHelperPage: React.FC = () => {
           ].map((item) => (
             <label
               key={item.key}
-              className={`flex items-start gap-3.5 p-4 rounded-[6px] border cursor-pointer transition-all ${
+              className={`flex items-start gap-3.5 p-4 rounded-xl border cursor-pointer transition-all ${
                 checklist[item.key]
                   ? 'border-emerald-300 bg-emerald-50/50 text-emerald-950 font-medium shadow-xs'
                   : 'border-slate-200 hover:bg-slate-50 text-slate-700'
@@ -1385,11 +1382,11 @@ export const LetterHelperPage: React.FC = () => {
                 type="checkbox"
                 checked={checklist[item.key]}
                 onChange={() => toggleChecklistItem(item.key)}
-                className="mt-0.5 rounded text-[#FF5E00] focus:ring-[#FF5E00] h-4 w-4"
+                className="mt-0.5 rounded text-tint focus:ring-tint h-4 w-4"
               />
               <div className="space-y-0.5">
-                <span className="font-bold text-[#0B1026] block">{item.title}</span>
-                <span className="text-slate-500 text-[11px] leading-relaxed block">
+                <span className="font-bold text-ink block">{item.title}</span>
+                <span className="text-slate-500 text-2xs leading-relaxed block">
                   {item.desc}
                 </span>
               </div>
@@ -1399,28 +1396,28 @@ export const LetterHelperPage: React.FC = () => {
       </div>
 
       {/* 6. Submission & Portal Formatting Guidelines */}
-      <div className="bg-white rounded-[8px] border border-slate-200 p-6 sm:p-8 shadow-sm space-y-4 hover:border-[#FF5E00] transition-colors font-poppins">
-        <h2 className="text-lg font-bold text-[#0B1026] flex items-center gap-2">
-          <FileCheck className="w-5 h-5 text-[#FF5E00]" />
+      <div className="bg-white rounded-2xl border border-slate-200 p-6 sm:p-8 shadow-sm space-y-4 hover:border-tint transition-colors">
+        <h2 className="text-lg font-bold text-ink flex items-center gap-2">
+          <FileCheck className="w-5 h-5 text-tint" />
           Submission & Portal Formatting Guidelines
         </h2>
         <div className="grid grid-cols-1 md:grid-cols-3 gap-6 text-xs text-slate-600 pt-2">
-          <div className="space-y-2 p-4 rounded-[6px] bg-slate-50 border border-slate-100">
-            <span className="font-bold text-[#0B1026] block">PDF Export Hygiene</span>
+          <div className="space-y-2 p-4 rounded-xl bg-slate-50 border border-slate-100">
+            <span className="font-bold text-ink block">PDF Export Hygiene</span>
             <p className="leading-relaxed">
               Always export directly to PDF from Microsoft Word or LaTeX. Ensure PDF text remains selectable (never submit scanned images of text). File size must stay under 5 MB for uni-assist and direct portals.
             </p>
           </div>
 
-          <div className="space-y-2 p-4 rounded-[6px] bg-slate-50 border border-slate-100">
-            <span className="font-bold text-[#0B1026] block">Referee Timeline Coordination</span>
+          <div className="space-y-2 p-4 rounded-xl bg-slate-50 border border-slate-100">
+            <span className="font-bold text-ink block">Referee Timeline Coordination</span>
             <p className="leading-relaxed">
               Share your completed SOP outline with your academic and professional referees at least 3 weeks before application deadlines so their recommendation letters corroborate your stated trajectory.
             </p>
           </div>
 
-          <div className="space-y-2 p-4 rounded-[6px] bg-slate-50 border border-slate-100">
-            <span className="font-bold text-[#0B1026] block">Submission Timing</span>
+          <div className="space-y-2 p-4 rounded-xl bg-slate-50 border border-slate-100">
+            <span className="font-bold text-ink block">Submission Timing</span>
             <p className="leading-relaxed">
               Submit at least 7–10 days before the official deadline. European portals (e.g. uni-assist, PAC, TUMonline) experience heavy traffic surges in the final 48 hours, which can delay document verification.
             </p>
