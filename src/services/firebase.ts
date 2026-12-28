@@ -10,19 +10,19 @@ import { getAuth, Auth, connectAuthEmulator } from 'firebase/auth';
 import { getFirestore, Firestore, connectFirestoreEmulator } from 'firebase/firestore';
 
 const firebaseConfig = {
-  apiKey: import.meta.env.VITE_FIREBASE_API_KEY || 'AIzaSyDTl3Qmg-SZr0RvfwKSbnMQ826ThSCnnCk',
+  apiKey: import.meta.env?.VITE_FIREBASE_API_KEY || 'AIzaSyDTl3Qmg-SZr0RvfwKSbnMQ826ThSCnnCk',
   authDomain: 'careergoals-296e4.firebaseapp.com',
-  projectId: import.meta.env.VITE_FIREBASE_PROJECT_ID || 'careergoals-296e4',
-  storageBucket: import.meta.env.VITE_FIREBASE_STORAGE_BUCKET || 'careergoals-296e4.firebasestorage.app',
-  messagingSenderId: import.meta.env.VITE_FIREBASE_MESSAGING_SENDER_ID || '486856283911',
-  appId: import.meta.env.VITE_FIREBASE_APP_ID || '1:486856283911:web:4a1cdcb9ee4fd1f69d17a2',
+  projectId: import.meta.env?.VITE_FIREBASE_PROJECT_ID || 'careergoals-296e4',
+  storageBucket: import.meta.env?.VITE_FIREBASE_STORAGE_BUCKET || 'careergoals-296e4.firebasestorage.app',
+  messagingSenderId: import.meta.env?.VITE_FIREBASE_MESSAGING_SENDER_ID || '486856283911',
+  appId: import.meta.env?.VITE_FIREBASE_APP_ID || '1:486856283911:web:4a1cdcb9ee4fd1f69d17a2',
 };
 
 // Singleton initialization pattern to prevent duplicate app initialization
 export const app: FirebaseApp =
   getApps().length === 0 ? initializeApp(firebaseConfig) : getApp();
 
-const appCheckSiteKey = import.meta.env.VITE_FIREBASE_APPCHECK_SITE_KEY;
+const appCheckSiteKey = import.meta.env?.VITE_FIREBASE_APPCHECK_SITE_KEY;
 if (appCheckSiteKey) {
   initializeAppCheck(app, {
     provider: new ReCaptchaEnterpriseProvider(appCheckSiteKey),
@@ -34,7 +34,7 @@ export const auth: Auth = getAuth(app);
 export const db: Firestore = getFirestore(app);
 
 // Local Emulator configuration if requested
-const useEmulator = import.meta.env.VITE_USE_FIREBASE_EMULATOR === 'true';
+const useEmulator = import.meta.env?.VITE_USE_FIREBASE_EMULATOR === 'true';
 
 if (useEmulator) {
   try {

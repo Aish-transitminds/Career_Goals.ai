@@ -9,9 +9,7 @@ import { Link } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { useCatalog } from '../hooks/useCatalog';
 import { useNotifications } from '../hooks/useNotifications';
-import { getUserApplications } from '../services/firestoreService';
-import { db } from '../services/firebase';
-import { doc, setDoc } from 'firebase/firestore';
+import { loadApplications, saveApplication, withStatus } from '../services/applicationStore';
 import { Application, ApplicationStatus } from '../types';
 import {
   CalendarClock,
@@ -25,8 +23,6 @@ import {
   FileText,
 } from 'lucide-react';
 
-const MOCK_APPS_PREFIX = 'abroadpath_mock_apps_';
-
 export const ApplicationTrackerPage: React.FC = () => {
   const { user } = useAuth();
   const { universities } = useCatalog();
@@ -39,23 +35,7 @@ export const ApplicationTrackerPage: React.FC = () => {
   const [selectedUnivToAdd, setSelectedUnivToAdd] = useState<string>('');
   const [editingNotesId, setEditingNotesId] = useState<string | null>(null);
   const [notesInput, setNotesInput] = useState<string>('');
-
-  const getLocalMockApps = useCallback((uid: string): Application[] => {
-    try {
-      const saved = localStorage.getItem(`${MOCK_APPS_PREFIX}${uid}`);
-      return saved ? JSON.parse(saved) : [];
-    } catch {
-      return [];
-    }
-  }, []);
-
-  const saveLocalMockApps = useCallback((uid: string, apps: Application[]) => {
-    try {
-      localStorage.setItem(`${MOCK_APPS_PREFIX}${uid}`, JSON.stringify(apps));
-    } catch {
-      // Ignore storage errors
-    }
-  }, []);
+  const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
   const fetchApps = useCallback(async () => {
     if (!user) {
@@ -64,149 +44,65 @@ export const ApplicationTrackerPage: React.FC = () => {
     }
     try {
       setLoading(true);
-      let apps: Application[] = [];
-
-      if (user.isMock) {
-        apps = getLocalMockApps(user.uid);
-      } else {
-        try {
-          apps = await getUserApplications(user.uid);
-        } catch {
-          apps = getLocalMockApps(user.uid);
-        }
-      }
-      setApplications(apps);
+      setApplications(await loadApplications(user));
+      setErrorMessage(null);
     } catch (err) {
       console.error('[Tracker] Failed to fetch applications:', err);
+      setErrorMessage('Could not load your applications. Check your connection and refresh the page.');
     } finally {
       setLoading(false);
     }
-  }, [user, getLocalMockApps]);
+  }, [user]);
 
   useEffect(() => {
     fetchApps();
   }, [fetchApps]);
 
-  // Persist application helper
-  const persistApplication = async (app: Application) => {
-    if (!user) return;
-    // Local mock sync
-    const current = getLocalMockApps(user.uid);
-    const existingIndex = current.findIndex((a) => a.id === app.id);
-    let updatedMock: Application[];
-    if (existingIndex >= 0) {
-      updatedMock = [...current];
-      updatedMock[existingIndex] = app;
-    } else {
-      updatedMock = [...current, app];
-    }
-    saveLocalMockApps(user.uid, updatedMock);
+  // Shows the change immediately, and undoes it if it could not be saved
+  const updateApplication = async (next: Application): Promise<boolean> => {
+    if (!user) return false;
+    const previous = applications.find((a) => a.id === next.id);
+    const replaceWith = (value: Application | undefined) =>
+      setApplications((prev) => {
+        if (!value) return prev.filter((a) => a.id !== next.id);
+        return prev.some((a) => a.id === value.id)
+          ? prev.map((a) => (a.id === value.id ? value : a))
+          : [...prev, value];
+      });
 
-    // Firestore sync if not mock or connected
+    replaceWith(next);
     try {
-      const appRef = doc(db, 'users', user.uid, 'applications', app.id);
-      await setDoc(appRef, app, { merge: true });
-    } catch (e) {
-      console.warn('[Tracker] Firestore write warning:', e);
+      await saveApplication(user, next);
+      setErrorMessage(null);
+      return true;
+    } catch (err) {
+      console.error('[Tracker] Failed to save application:', err);
+      replaceWith(previous);
+      setErrorMessage('Your change was not saved. Check your connection and try again.');
+      return false;
     }
   };
 
-  // Status Action Handlers
-  const handleMarkApplied = async (appId: string) => {
-    if (!user) return;
-    const now = new Date().toISOString();
-    const existing = applications.find((a) => a.id === appId);
-    const updated: Application = {
-      id: appId,
-      universityId: existing?.universityId || appId,
-      status: 'applied',
-      appliedAt: now,
-      updatedAt: now,
-      notes: existing?.notes || null,
-    };
-
-    setApplications((prev) =>
-      prev.map((a) => (a.id === appId ? updated : a))
-    );
-
-    await persistApplication(updated);
-    // Trigger reminder engine synchronization
-    refreshNotifications();
-  };
-
-  const handleMarkRejected = async (app: Application) => {
-    if (!user) return;
-    const now = new Date().toISOString();
-    const updated: Application = {
-      ...app,
-      status: 'rejected',
-      updatedAt: now,
-    };
-
-    setApplications((prev) =>
-      prev.map((a) => (a.id === app.id ? updated : a))
-    );
-
-    await persistApplication(updated);
-  };
-
-  const handleMarkAccepted = async (app: Application) => {
-    if (!user) return;
-    const now = new Date().toISOString();
-    const updated: Application = {
-      ...app,
-      status: 'accepted',
-      updatedAt: now,
-    };
-
-    setApplications((prev) =>
-      prev.map((a) => (a.id === app.id ? updated : a))
-    );
-
-    await persistApplication(updated);
+  const handleStatusChange = async (app: Application, status: ApplicationStatus) => {
+    const saved = await updateApplication(withStatus(app, app.universityId, status));
+    if (saved && status === 'applied') refreshNotifications();
   };
 
   const handleAddApplication = async (status: ApplicationStatus = 'planned') => {
-    if (!user || !selectedUnivToAdd) return;
-    const now = new Date().toISOString();
-    const newApp: Application = {
-      id: selectedUnivToAdd,
-      universityId: selectedUnivToAdd,
-      status,
-      appliedAt: status === 'applied' ? now : null,
-      updatedAt: now,
-      notes: null,
-    };
-
-    setApplications((prev) => {
-      const existing = prev.filter((a) => a.id !== selectedUnivToAdd);
-      return [...existing, newApp];
-    });
-
-    await persistApplication(newApp);
+    if (!selectedUnivToAdd) return;
+    const saved = await updateApplication(withStatus(undefined, selectedUnivToAdd, status));
     setShowAddModal(false);
     setSelectedUnivToAdd('');
-
-    if (status === 'applied') {
-      refreshNotifications();
-    }
+    if (saved && status === 'applied') refreshNotifications();
   };
 
   const handleSaveNotes = async (app: Application) => {
-    if (!user) return;
-    const cappedNotes = notesInput.slice(0, 500);
-    const updated: Application = {
+    const saved = await updateApplication({
       ...app,
-      notes: cappedNotes,
+      notes: notesInput.slice(0, 500),
       updatedAt: new Date().toISOString(),
-    };
-
-    setApplications((prev) =>
-      prev.map((a) => (a.id === app.id ? updated : a))
-    );
-
-    await persistApplication(updated);
-    setEditingNotesId(null);
+    });
+    if (saved) setEditingNotesId(null);
   };
 
   // Metrics
@@ -224,6 +120,11 @@ export const ApplicationTrackerPage: React.FC = () => {
     if (statusFilter === 'all') return applications;
     return applications.filter((a) => a.status === statusFilter);
   }, [applications, statusFilter]);
+
+  const untrackedUniversities = useMemo(() => {
+    const tracked = new Set(applications.map((a) => a.universityId));
+    return universities.filter((u) => !tracked.has(u.id));
+  }, [applications, universities]);
 
   // Compute elapsed days helper
   const getElapsedDays = (appliedAt: string | null): number => {
@@ -264,8 +165,14 @@ export const ApplicationTrackerPage: React.FC = () => {
         </div>
       </div>
 
+      {errorMessage && (
+        <p role="alert" className="rounded-lg border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-900">
+          {errorMessage}
+        </p>
+      )}
+
       {/* Filter Tabs */}
-      <div className="flex flex-wrap items-center gap-2 border-b border-white/15 pb-3">
+      <div className="flex flex-wrap items-center gap-2 border-b border-[#E6DFCF] pb-3">
         {[
           { id: 'all', label: 'All Applications', count: counts.all },
           { id: 'planned', label: 'Planned', count: counts.planned },
@@ -280,8 +187,8 @@ export const ApplicationTrackerPage: React.FC = () => {
               onClick={() => setStatusFilter(tab.id)}
               className={`px-3.5 py-1.5 rounded-[6px] text-xs font-bold transition-colors ${
                 isActive
-                  ? 'bg-[#deb062] text-[#0b1e17] shadow-sm'
-                  : 'bg-white/10 text-slate-200 hover:bg-white/20 border border-white/15'
+                  ? 'bg-[#1B4D3E] text-[#FAF7F0] shadow-sm'
+                  : 'bg-white text-[#1B4D3E] hover:bg-[#F3EEE2] border border-[#E6DFCF]'
               }`}
             >
               {tab.label} ({tab.count})
@@ -381,7 +288,7 @@ export const ApplicationTrackerPage: React.FC = () => {
                         <span className="flex items-center gap-1.5">
                           <Clock className="w-3.5 h-3.5 text-[#FF5E00]" />
                           <span>
-                            Applied: {new Date(app.appliedAt!).toLocaleDateString()}
+                            Applied: {app.appliedAt ? new Date(app.appliedAt).toLocaleDateString() : 'date not recorded'}
                           </span>
                         </span>
                         <span className="text-[11px] text-slate-600 font-bold">
@@ -503,7 +410,7 @@ export const ApplicationTrackerPage: React.FC = () => {
                       {/* PLANNED: "I Have Applied" */}
                       {app.status === 'planned' && (
                         <button
-                          onClick={() => handleMarkApplied(app.id)}
+                          onClick={() => handleStatusChange(app, 'applied')}
                           className="inline-flex items-center gap-1.5 px-3.5 py-2 bg-[#FF5E00] hover:bg-[#E65400] text-[#0B1026] rounded-[6px] text-xs font-semibold shadow-sm transition-colors"
                         >
                           <CheckCircle className="w-3.5 h-3.5 text-[#0B1026]" />
@@ -515,14 +422,14 @@ export const ApplicationTrackerPage: React.FC = () => {
                       {app.status === 'applied' && (
                         <>
                           <button
-                            onClick={() => handleMarkAccepted(app)}
+                            onClick={() => handleStatusChange(app, 'accepted')}
                             className="inline-flex items-center gap-1 px-3 py-1.5 bg-emerald-50 hover:bg-emerald-100 text-emerald-800 rounded-[6px] text-xs font-semibold transition-colors border border-emerald-200"
                           >
                             <CheckCircle className="w-3.5 h-3.5 text-emerald-600" />
                             <span>Accepted</span>
                           </button>
                           <button
-                            onClick={() => handleMarkRejected(app)}
+                            onClick={() => handleStatusChange(app, 'rejected')}
                             className="inline-flex items-center gap-1 px-3 py-1.5 bg-rose-50 hover:bg-rose-100 text-rose-800 rounded-[6px] text-xs font-semibold transition-colors border border-rose-200"
                           >
                             <XCircle className="w-3.5 h-3.5 text-rose-600" />
@@ -567,7 +474,7 @@ export const ApplicationTrackerPage: React.FC = () => {
               className="w-full px-3 py-2.5 rounded-[6px] border border-[#E6DFCF] text-xs text-[#2B3A33] focus:outline-none focus:ring-2 focus:ring-[#1B4D3E] bg-white"
             >
               <option value="">-- Choose University --</option>
-              {universities.map((u) => (
+              {untrackedUniversities.map((u) => (
                 <option key={u.id} value={u.id}>
                   {u.name} — {u.program} ({u.countryId.toUpperCase()})
                 </option>

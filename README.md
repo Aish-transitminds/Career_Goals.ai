@@ -37,10 +37,10 @@ flowchart TD
     %% Subgraph 3: Student Experience & Decision Hub
     subgraph Decision ["3. Student Decision Experience"]
         direction TB
-        K --> O["Multi-Factor Reranker<br/>(35% Budget | 30% Margin | 25% Certainty | 10% Freshness)"]
+        K --> O["Ranking<br/>(+0.10 target country | +0.05 tuition within budget)"]
         L --> O
         M --> O
-        O --> P["Transparent University Cards<br/>('Ranked higher because...' Badge)"]
+        O --> P["Transparent University Cards<br/>('Why this match?' panel)"]
         N --> Q["Actionable Exam Prep Roadmap"]
         P --> R["In-App Milestone Tracker"]
         P --> S["Ethical SOP Writing Guide"]
@@ -62,12 +62,7 @@ flowchart TD
   - **Possible** (Score 0.60 - 0.89): Competitive profile with 1-2 near requirements.
   - **Reach** (Score < 0.60): Ambitious stretch institution.
   - **Prep Needed**: Dedicated path for students who have not yet taken exams (`examsTaken: false`), routing directly to test planning.
-- **Multi-Factor Secondary Reranker**:
-  - `35% Budget Fit`: Rewards programs matching student budget, giving maximum score to tuition-free institutions.
-  - `30% Score Margin`: Measures clearance above minimum thresholds.
-  - `25% Data Certainty`: Prioritizes institutions with fewer unconfirmed requirements.
-  - `10% Data Freshness`: Rewards recently audited institutional criteria.
-  - Every card displays a transparent *"Ranked higher because..."* badge detailing the exact ranking factors.
+- **Ranking bonuses**: +0.10 for a target country and +0.05 when annual tuition is within budget. Tuition is converted to EUR first, because budgets are stored in EUR.
 
 ### 2. Zero-Hallucination Data Pipeline
 - **Verified University Catalog**: 11 audited master's programs across Germany, Ireland, and the United Kingdom.
@@ -84,7 +79,7 @@ flowchart TD
 - Details official documentation, blocked accounts (German *Sperrkonto* €11,904/year, Irish Stamp 2 funds €10,000), APS certificates (India/China/Vietnam), health insurance requirements, and official portals (DAAD, Education in Ireland).
 
 ### 4. Application Tracker & Automated Reminders
-- Tracks stages across five milestones: *Shortlisted*, *Preparing*, *Applied*, *Accepted*, and *Rejected*.
+- Tracks stages across four statuses: *Planned*, *Applied*, *Accepted*, and *Rejected*.
 - Automatically generates in-app reminders at +1, +3, and +7 days post-submission (`appliedAt`), displaying remaining days and actionable checklist items.
 
 ### 5. Rejection Next-Step Roadmap
@@ -102,7 +97,8 @@ flowchart TD
 - Uses the Firebase AI Logic SDK with the Gemini Developer API, so Gemini API keys are not embedded in the web app and no Firebase Cloud Functions are needed.
 - Uses the ROR registry to verify institutions that do not match the catalog. External identity/location facts are labeled and are never presented as verified admissions requirements.
 - Uses `gemini-3.8-flash` with `gemini-3.5-flash-lite` as a fallback when the primary returns HTTP 404 or remains overloaded after three HTTP 429/503 attempts.
-- 500-character input cap; zero student personal data is ever sent to LLMs.
+- 500-character input cap. Profile data is never attached to LLM requests; the text a student types into the chat is.
+- **Optional Groq in local development**: set `GROQ_API_KEY` in `.env` (no `VITE_` prefix). The Vite dev server proxies `/api/groq` and attaches the key, so the browser never receives it. Production uses Firebase AI Logic; using Groq there needs a backend at `/api/groq`.
 
 #### Atlas AI Logic setup
 
@@ -123,7 +119,7 @@ For local development with App Check enforcement, register an App Check debug to
 - **Zero Student Data Sent to LLMs**: Student profile details, scores, and names are kept client-side or scoped strictly to authenticated Firestore paths.
 - **Firestore Security Rules**: User subcollections (`users/{uid}`) enforce authenticated owner-only reads and writes with score boundary validation. The public catalog (`universities`, `countries`) is strictly read-only.
 - **One-Click Data Purge**: A "Delete My Data" feature immediately cascades deletion across all user profile, application, and notification records.
-- **No Client Secrets**: API keys and service account credentials are kept out of client bundles and git tracking.
+- **No Client Secrets**: Provider keys and service account credentials are kept out of client bundles and git tracking. The build fails if `VITE_GROQ_API_KEY` or `VITE_GEMINI_API_KEY` is set. (The Firebase web API key is public by design.)
 
 ---
 
@@ -176,8 +172,9 @@ npm run dev
 
 ### Automated Test Suites
 ```bash
-npm test                 # Runs matchEngine, letterHelperRequirements, and onboardingProfile
-npm run test:match       # 59 Match engine & reranking unit tests
+npm test                 # Runs every test file in tests/, in parallel (also runs in CI)
+npm test -- atlas        # Runs only files whose name contains "atlas"
+npm run test:match       # Match engine unit tests
 npm run test:letter      # Statement requirements & anti-rewrite checklist tests
 npm run test:profile     # Onboarding profile validation & boundary tests
 ```

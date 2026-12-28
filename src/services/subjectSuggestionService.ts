@@ -1,4 +1,7 @@
-import { GEMINI_MODEL } from '../config/modelConfig';
+import { getAI, getGenerativeModel, GoogleAIBackend } from 'firebase/ai';
+import { app } from './firebase';
+import { generateWithModelFallback } from './atlasGeminiFallback';
+import { GEMINI_FALLBACK_MODEL, GEMINI_MODEL, GEMINI_TIMEOUT_MS } from '../config/modelConfig';
 
 export interface SubjectSuggestion {
   name: string;
@@ -24,38 +27,39 @@ function isSubjectSuggestion(item: unknown): item is SubjectSuggestion {
     suggestion.deadline === null;
 }
 
+/**
+ * Asks Gemini, through Firebase AI Logic, for programmes to investigate.
+ * Only the subject and the on-screen country filter are sent, never profile data.
+ */
 export async function getSubjectSuggestions(
   field: string,
-  country: string,
-  budget: number | null
+  country: string
 ): Promise<SubjectSuggestion[]> {
-  const apiKey = import.meta.env.VITE_GEMINI_API_KEY;
-  if (!apiKey) {
-    throw new Error('AI suggestions are unavailable because the Gemini API key is not configured.');
-  }
+  const ai = getAI(app, { backend: new GoogleAIBackend() });
+  const prompt = `Suggest up to five real universities and specific real programs for the subject "${field}" and country filter "${country}". Return JSON only in this exact shape: {"suggestions":[{"name":"university name","program":"real program name","countryId":"usa|uk|canada|germany|australia|ireland","officialUrl":"https://official-university-domain/program-page","tuition":null,"deadline":null}]}. Use only official university URLs. Never include a tuition amount or deadline; those two values must always be null. If you cannot confidently identify real programs with official URLs, return fewer suggestions or an empty array.`;
 
-  const url = `https://generativelanguage.googleapis.com/v1beta/models/${GEMINI_MODEL}:generateContent?key=${apiKey}`;
-  const response = await fetch(url, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({
-      contents: [{
-        role: 'user',
-        parts: [{
-          text: `Suggest up to five real universities and specific real programs for the subject "${field}", country filter "${country}", and budget "${budget ?? 'not specified'}". Return JSON only in this exact shape: {"suggestions":[{"name":"university name","program":"real program name","countryId":"usa|uk|canada|germany|australia|ireland","officialUrl":"https://official-university-domain/program-page","tuition":null,"deadline":null}]}. Use only official university URLs. Never include a tuition amount or deadline; those two values must always be null. If you cannot confidently identify real programs with official URLs, return fewer suggestions or an empty array.`,
-        }],
-      }],
-      generationConfig: { responseMimeType: 'application/json', temperature: 0.1, maxOutputTokens: 1400 },
-    }),
-  });
-  if (!response.ok) {
-    throw new Error(`Gemini suggestions request failed (${response.status}).`);
-  }
-
-  const payload = await response.json() as {
-    candidates?: Array<{ content?: { parts?: Array<{ text?: string }> } }>;
+  const generate = async (model: string) => {
+    const result = await getGenerativeModel(
+      ai,
+      {
+        model,
+        generationConfig: { responseMimeType: 'application/json', temperature: 0.1, maxOutputTokens: 1400 },
+      },
+      { timeout: GEMINI_TIMEOUT_MS }
+    ).generateContent(prompt);
+    return result.response.text().trim();
   };
-  const text = payload.candidates?.[0]?.content?.parts?.map((part) => part.text || '').join('').trim();
+
+  let text: string;
+  try {
+    text = await generateWithModelFallback(
+      () => generate(GEMINI_MODEL),
+      () => generate(GEMINI_FALLBACK_MODEL)
+    );
+  } catch (error) {
+    console.warn('[SubjectSuggestions] Gemini request failed:', error);
+    throw new Error('AI suggestions are unavailable right now. Please try again later.');
+  }
   if (!text) {
     throw new Error('Gemini returned an empty suggestions response.');
   }

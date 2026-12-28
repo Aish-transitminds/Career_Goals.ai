@@ -4,7 +4,7 @@
  * 1. The model only outputs a factKey, NEVER a URL or date.
  * 2. Our code attaches the authoritative source link and check date from Firestore/catalog.
  * 3. Validator drops blocks with invalid factKeys or invented numbers.
- * 4. If no blocks survive, shows "I don't have a verified answer yet" with a recheck button.
+ * 4. If no blocks survive, shows "I don't have a verified answer yet" with a link to the official page.
  */
 
 import { AtlasBlock, AtlasStructuredResponse, AtlasAction } from '../types/atlas';
@@ -29,7 +29,7 @@ export class AtlasValidator {
     const retrievedNumbers = this.extractAllNumbers(context.retrievedFacts);
 
     for (const block of rawResponse.blocks || []) {
-      if (!block.factKey || typeof block.factKey !== 'string') {
+      if (!block?.factKey || typeof block.factKey !== 'string' || typeof block.text !== 'string') {
         // Drop block with no factKey
         continue;
       }
@@ -42,20 +42,7 @@ export class AtlasValidator {
 
       // Number cross-check: if block text mentions numbers (e.g. 6.5, 315, 6000),
       // ensure those numbers exist in the retrieved facts to prevent hallucinations
-      const blockNumbers = this.extractNumbers(block.text);
-      let numbersMatch = true;
-      for (const num of blockNumbers) {
-        // Skip common structural/generic numbers like "1st", "2", "3", "2026", "2027", "1", "2:1"
-        if (this.isExemptNumber(num)) continue;
-
-        if (!retrievedNumbers.has(num)) {
-          // Number was invented by the model!
-          numbersMatch = false;
-          break;
-        }
-      }
-
-      if (!numbersMatch) {
+      if (!this.numbersAreGrounded(block.text, retrievedNumbers)) {
         continue;
       }
 
@@ -76,13 +63,21 @@ export class AtlasValidator {
     }
 
     return {
-      directAnswer: rawResponse.directAnswer || validBlocks[0].text,
+      // The headline and detail rows get the same number check as the blocks
+      directAnswer:
+        typeof rawResponse.directAnswer === 'string' &&
+        rawResponse.directAnswer &&
+        this.numbersAreGrounded(rawResponse.directAnswer, retrievedNumbers)
+          ? rawResponse.directAnswer
+          : validBlocks[0].text,
       blocks: validBlocks,
-      details: rawResponse.details,
-      followUps: rawResponse.followUps && rawResponse.followUps.length > 0
+      details: this.cleanDetails(rawResponse.details).filter((row) =>
+        this.numbersAreGrounded(row.value, retrievedNumbers)
+      ),
+      followUps: Array.isArray(rawResponse.followUps) && rawResponse.followUps.length > 0
         ? rawResponse.followUps.slice(0, 3)
         : ['What IELTS score do I need?', 'Compare with TU Munich', 'Calculate education loan EMI'],
-      actions: rawResponse.actions || this.defaultActions(context.programId),
+      actions: this.defaultActions(context.programId),
       primarySource: {
         name: context.sourceName || 'Official Admissions Portal',
         url: context.sourceUrl || 'https://www.daad.de/',
@@ -90,6 +85,40 @@ export class AtlasValidator {
       },
       status: 'verified',
     };
+  }
+
+  /**
+   * Makes a model answer that has no catalog record behind it safe to display:
+   * guarantees the expected shape and never lets the model label itself verified.
+   */
+  public asUnverified(raw: AtlasStructuredResponse): AtlasStructuredResponse {
+    const blocks = (Array.isArray(raw?.blocks) ? raw.blocks : [])
+      .filter((block) => typeof block?.text === 'string' && block.text)
+      .map((block) => ({ text: block.text, factKey: 'general.unverified', verified: false }));
+    const directAnswer = typeof raw?.directAnswer === 'string' ? raw.directAnswer : '';
+    if (!directAnswer && blocks.length === 0) return this.buildUnverifiedFallback();
+
+    return {
+      directAnswer: directAnswer || blocks[0].text,
+      blocks,
+      details: this.cleanDetails(raw.details),
+      followUps: (Array.isArray(raw.followUps) ? raw.followUps : [])
+        .filter((item) => typeof item === 'string')
+        .slice(0, 3),
+      status: 'unverified',
+    };
+  }
+
+  private cleanDetails(details: AtlasStructuredResponse['details']) {
+    return (Array.isArray(details) ? details : [])
+      .filter((row) => row && row.label != null && row.value != null)
+      .map((row) => ({ ...row, label: String(row.label), value: String(row.value) }));
+  }
+
+  private numbersAreGrounded(text: string, retrievedNumbers: Set<number>): boolean {
+    return [...this.extractNumbers(text)].every(
+      (num) => this.isExemptNumber(num) || retrievedNumbers.has(num)
+    );
   }
 
   /**
@@ -119,14 +148,14 @@ export class AtlasValidator {
 
   /**
    * Say "I don't know" well:
-   * "I don't have a verified answer for this yet. Ask us to re-check it?"
+   * admit it and send the student to the official page.
    */
   public buildUnverifiedFallback(programId?: string): AtlasStructuredResponse {
     return {
       directAnswer: "I don't have a verified answer for this yet.",
       blocks: [
         {
-          text: "We haven't confirmed this specific admission fact directly from the university's official portal yet. You can flag this requirement and our scraper will re-check it within 24 hours.",
+          text: "We haven't confirmed this specific admission fact directly from the university's official portal yet. Please check the official admissions page.",
           factKey: 'general.unverified',
           verified: false,
         },
@@ -136,13 +165,9 @@ export class AtlasValidator {
         'Show application deadlines',
         'Compare other verified universities',
       ],
-      actions: [
-        {
-          id: 'recheck_flag',
-          label: 'Ask us to re-check it',
-          payload: { programId: programId || 'general', requestedAt: new Date().toISOString() },
-        },
-      ],
+      actions: programId
+        ? [{ id: 'open_portal', label: 'Open official page', payload: { programId } }]
+        : [],
       status: 'unverified',
     };
   }

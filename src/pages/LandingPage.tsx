@@ -5,10 +5,10 @@
  */
 
 import React, { useState, useEffect, useMemo } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { useCatalog } from '../hooks/useCatalog';
-import { getUserApplications } from '../services/firestoreService';
+import { loadApplications } from '../services/applicationStore';
 import { Application } from '../types';
 import ApplicationStatusCard from '../ApplicationStatusCard';
 import {
@@ -24,6 +24,7 @@ export const LandingPage: React.FC = () => {
   const { user, profile, signInWithGoogle, signInWithMock, loading, error } = useAuth();
   const { universities } = useCatalog();
   const navigate = useNavigate();
+  const dataDeleted = Boolean((useLocation().state as { dataDeleted?: boolean } | null)?.dataDeleted);
 
   const [authError, setAuthError] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -39,18 +40,7 @@ export const LandingPage: React.FC = () => {
 
     const loadApps = async () => {
       try {
-        let apps: Application[] = [];
-        if (user.isMock) {
-          const saved = localStorage.getItem(`abroadpath_mock_apps_${user.uid}`);
-          apps = saved ? JSON.parse(saved) : [];
-        } else {
-          try {
-            apps = await getUserApplications(user.uid);
-          } catch {
-            const saved = localStorage.getItem(`abroadpath_mock_apps_${user.uid}`);
-            apps = saved ? JSON.parse(saved) : [];
-          }
-        }
+        const apps = await loadApplications(user);
         if (isMounted) {
           setUserApplications(apps);
         }
@@ -164,6 +154,11 @@ export const LandingPage: React.FC = () => {
 
   return (
     <div className="space-y-12 py-2 sm:py-6 font-sans">
+      {dataDeleted && !user && (
+        <p role="status" className="rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-900">
+          Your profile, applications and reminders have been deleted.
+        </p>
+      )}
       {/* 3. Hero Section: Forest background with soft radial glows, gold gradient highlight, and Atlas verification card */}
       <section className="relative overflow-hidden rounded-2xl p-6 sm:p-10 lg:p-12 text-white shadow-2xl border border-[#164e3b]/50 bg-gradient-to-br from-[#0b1e17] via-[#164e3b] to-[#0f3a2b] max-w-full contain-paint">
         {/* Soft radial glow backgrounds matching reference HTML */}

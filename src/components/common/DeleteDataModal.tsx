@@ -12,6 +12,7 @@ export interface DeleteDataModalProps {
   onClose: () => void;
   onConfirm: () => Promise<void>;
   isDeleting: boolean;
+  error?: string | null;
 }
 
 export const DeleteDataModal: React.FC<DeleteDataModalProps> = ({
@@ -19,6 +20,7 @@ export const DeleteDataModal: React.FC<DeleteDataModalProps> = ({
   onClose,
   onConfirm,
   isDeleting,
+  error,
 }) => {
   // Close on Escape key
   useEffect(() => {
@@ -95,6 +97,12 @@ export const DeleteDataModal: React.FC<DeleteDataModalProps> = ({
             Once confirmed, your account session will be terminated and all local storage flushed. You cannot recover these records.
           </span>
         </div>
+
+        {error && (
+          <p role="alert" className="p-3 bg-rose-50 rounded-xl border border-rose-200 text-xs text-rose-800">
+            {error}
+          </p>
+        )}
 
         {/* Action Buttons */}
         <div className="flex justify-end gap-3 pt-2">

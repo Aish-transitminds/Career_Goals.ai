@@ -38,7 +38,7 @@ export interface AtlasBlock {
 }
 
 export interface AtlasAction {
-  id: 'add_to_tracker' | 'compare' | 'build_timeline' | 'recheck_flag';
+  id: 'add_to_tracker' | 'compare' | 'build_timeline' | 'open_portal';
   label: string;
   payload?: Record<string, any>;
 }

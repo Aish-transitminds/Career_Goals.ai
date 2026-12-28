@@ -29,7 +29,7 @@ console.log('--- Spark Fallback Engine Unit Tests ---');
   assert(res.content.includes('Technical University of Munich (TUM)'), 'Mentions TUM');
   assert(res.content.includes('IELTS Academic: 6.5'), 'Contains IELTS cutoff 6.5');
   assert(res.content.includes('GRE Requirement: Required'), 'Notes GRE is required');
-  assert(res.content.includes('GMAT is now **required**') || res.content.includes('GMAT Requirement: Required'), 'Identifies GMAT rule change');
+  assert(res.content.includes('GMAT: Required [Demo data]'), 'Labels the seeded GMAT rule as demo data');
   assert(Boolean(res.sourceUrl), 'Includes valid sourceUrl');
   assert(Boolean(res.sourceName), 'Includes valid sourceName');
   assert(res.isFallback === true, 'Flagged as fallback engine response');

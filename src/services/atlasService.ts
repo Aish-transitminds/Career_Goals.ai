@@ -6,14 +6,16 @@
 
 import { atlasToolRegistry } from './atlasTools';
 import { atlasValidator } from './atlasValidator';
-import { atlasCache } from './atlasCache';
+import { atlasCache, LOAN_INTENT } from './atlasCache';
 import { AtlasStructuredResponse, AtlasBlock } from '../types/atlas';
 import { UserProfile } from '../types';
 import { getAI, getGenerativeModel, GoogleAIBackend } from 'firebase/ai';
 import { app } from './firebase';
 import {
+  findAtlasProgramIds,
   hasUnmatchedInstitutionName,
   matchExternalInstitutions,
+  namesSpecificInstitution,
   resolveAtlasProgramId,
 } from './atlasUniversityMatcher';
 import {
@@ -22,7 +24,8 @@ import {
   GEMINI_TIMEOUT_MS,
 } from '../config/modelConfig';
 import { generateWithModelFallback } from './atlasGeminiFallback';
-import { generateWithGroq } from './groqService';
+import { generateWithGroq, isGroqAvailable } from './groqService';
+import { getAnnualTuitionEur } from '../utils/matchEngine';
 
 const ATLAS_SYSTEM_PROMPT = `You are Atlas AI, a university guidance assistant.
 Only use DB_RESULT when MATCH_SCORE is at least 0.85 and the university clearly matches the name in USER_QUERY. Never substitute a different or similar university.
@@ -35,6 +38,17 @@ Return JSON only with this shape: {"directAnswer":"...","blocks":[{"text":"...",
 
 const INSTITUTION_QUERY_HINT =
   /\b(universit\w*|college|institute|polytechnic|campus|admission|admissions|degree|masters?|bachelors?|IELTS|TOEFL|GRE|GMAT|tuition|scholarship|deadline|requirements?)\b/i;
+
+/** Reads "20 lakh", "1.5 crore", "₹5,00,000" or "500000" as rupees. */
+export function parseLoanAmountInr(prompt: string): number | null {
+  const text = prompt.replace(/(\d),(?=\d)/g, '$1');
+  const unit = text.match(/(\d+(?:\.\d+)?)\s*(lakhs?|lacs?|l|crores?|cr)\b/i);
+  if (unit) {
+    return Math.round(parseFloat(unit[1]) * (/^c/i.test(unit[2]) ? 10000000 : 100000));
+  }
+  const plain = text.match(/\b\d{5,9}\b/);
+  return plain ? parseInt(plain[0], 10) : null;
+}
 
 export interface QueryOptions {
   userProfile?: UserProfile | null;
@@ -90,7 +104,9 @@ export class AtlasService {
     const questionType = atlasCache.classifyQuestionType(rawPrompt);
 
     // 6. Check Cache (Zero Token Cost on Repeated Inquiries)
-    const profileHash = activeProfile ? `${activeProfile.gpa || ''}_${activeProfile.exams?.ielts || ''}` : 'anon';
+    const profileHash = activeProfile
+      ? JSON.stringify([activeProfile.gpa, activeProfile.gpaScale, activeProfile.exams])
+      : 'anon';
     const queryKey = rawPrompt.toLowerCase().replace(/\s+/g, ' ');
     const cacheKey = `${atlasCache.getCacheKey(targetProgramId || 'general', questionType, profileHash)}:${queryKey}`;
     if (!options.bypassCache) {
@@ -98,6 +114,15 @@ export class AtlasService {
       if (cached) {
         return cached;
       }
+    }
+
+    // Comparisons and "cheapest" lists come straight from the catalog
+    const catalogResponse =
+      this.tryComparison(rawPrompt, questionType, options.contextProgramId) ??
+      this.tryCheapestList(rawPrompt, targetProgramId);
+    if (catalogResponse) {
+      atlasCache.set(cacheKey, catalogResponse);
+      return catalogResponse;
     }
 
     // 7. Smart Router: Direct Lookup without LLM (Instant & Free)
@@ -267,21 +292,89 @@ export class AtlasService {
     return null;
   }
 
+  /** Side-by-side facts for the programmes named in the question, plus the one being viewed. */
+  private tryComparison(
+    prompt: string,
+    qType: string,
+    contextId?: string
+  ): AtlasStructuredResponse | null {
+    if (qType !== 'compare_programs') return null;
+    const ids = findAtlasProgramIds(prompt);
+    if (ids.length === 1 && contextId && !ids.includes(contextId)) ids.unshift(contextId);
+    if (ids.length < 2) return null;
+
+    const programs = ids.slice(0, 4).flatMap((id) => {
+      const program = atlasToolRegistry.getProgram(id);
+      return 'error' in program ? [] : [program];
+    });
+    if (programs.length < 2) return null;
+
+    return {
+      directAnswer: `Here is how ${programs.map((p) => p.name).join(' and ')} compare.`,
+      blocks: programs.map((p) => this.programBlock({
+        ...p,
+        minIelts: p.requirements.min_ielts,
+        deadline: p.requirements.application_deadline,
+      })),
+      followUps: programs.slice(0, 2).map((p) => `Do I meet the requirements for ${p.name}?`),
+      actions: [{ id: 'compare', label: 'See all matches' }],
+      status: programs.every((p) => p.lastChecked) ? 'verified' : 'unverified',
+    };
+  }
+
+  /** "Cheapest Germany MS?" ranked by annual tuition in EUR. */
+  private tryCheapestList(prompt: string, progId: string | null): AtlasStructuredResponse | null {
+    if (progId || !/\b(cheap(?:est|er)?|lowest (?:fees?|tuition|cost)|most affordable|tuition[- ]free)\b/i.test(prompt)) {
+      return null;
+    }
+    const country = /\bgerman/i.test(prompt)
+      ? 'germany' as const
+      : /\b(ireland|irish)\b/i.test(prompt)
+      ? 'ireland' as const
+      : /\b(uk|united kingdom|britain|england)\b/i.test(prompt)
+      ? 'uk' as const
+      : undefined;
+    const ranked = atlasToolRegistry.searchPrograms({ country })
+      .flatMap((p) => {
+        const eur = getAnnualTuitionEur(p.tuition);
+        return p.lastChecked && eur !== null ? [{ p, eur }] : [];
+      })
+      .sort((a, b) => a.eur - b.eur)
+      .slice(0, 3)
+      .map(({ p }) => p);
+    if (ranked.length === 0) return null;
+
+    return {
+      directAnswer: `The lowest-tuition verified programme${ranked.length > 1 ? 's' : ''}${country ? ` in ${country === 'uk' ? 'the UK' : country[0].toUpperCase() + country.slice(1)}` : ''}, cheapest first:`,
+      blocks: ranked.map((p) => this.programBlock(p)),
+      followUps: ranked.slice(0, 2).map((p) => `What is the deadline for ${p.name}?`),
+      actions: atlasValidator.defaultActions(ranked[0].id),
+      status: 'verified',
+    };
+  }
+
+  private programBlock(p: {
+    name: string; program: string; tuition: string; sourceUrl: string; lastChecked?: string;
+    minIelts: number | null; deadline: string | null;
+  }): AtlasBlock {
+    return {
+      text: `${p.name} (${p.program}): tuition ${p.tuition || 'not confirmed'}, IELTS ${p.minIelts ?? 'not confirmed'}, deadline ${p.deadline || 'not confirmed'}.`,
+      factKey: 'program.summary',
+      sourceUrl: p.sourceUrl,
+      sourceName: `${p.name} Portal`,
+      lastChecked: p.lastChecked,
+      verified: Boolean(p.lastChecked),
+    };
+  }
+
   /**
    * Code-Based Financial and Timeline Calculators
    */
   private tryCalculatorRouting(prompt: string, progId: string | null): AtlasStructuredResponse | null {
     // A. Loan EMI Calculation
-    if (/emi|loan|interest|monthly payment/i.test(prompt)) {
+    if (LOAN_INTENT.test(prompt)) {
       // Extract amount in lakhs or INR
-      let amount = 2000000; // default ₹20 Lakhs
-      const lakhMatch = prompt.match(/(\d+(?:\.\d+)?)\s*(?:lakh|lacs|lac|l)/i);
-      if (lakhMatch) {
-        amount = Math.round(parseFloat(lakhMatch[1]) * 100000);
-      } else {
-        const numMatch = prompt.match(/₹?\s*(\d{5,8})/);
-        if (numMatch) amount = parseInt(numMatch[1], 10);
-      }
+      const amount = parseLoanAmountInr(prompt) ?? 2000000; // default ₹20 Lakhs
 
       const emiResult = atlasToolRegistry.calcEMI({
         loanAmountInr: amount,
@@ -319,7 +412,7 @@ export class AtlasService {
     }
 
     // B. Admission Timeline Building
-    if (/timeline|roadmap|schedule|milestone/i.test(prompt)) {
+    if (/\b(timeline|roadmap|schedule|milestones?)\b/i.test(prompt)) {
       let deadlineStr = '2027-05-31';
       let programName = '';
       if (progId) {
@@ -387,7 +480,22 @@ export class AtlasService {
       };
     }
 
-    const effectiveId = progId || 'tum_informatics';
+    if (!progId) {
+      return {
+        directAnswer: 'Which university should I check your profile against?',
+        blocks: [
+          {
+            text: 'Name one programme from the catalog and I will compare your saved scores with its published requirements.',
+            factKey: 'general.scope',
+            verified: false,
+          },
+        ],
+        followUps: ['Do I meet the requirements for TUM?', 'Do I meet the requirements for Manchester?'],
+        status: 'unverified',
+      };
+    }
+
+    const effectiveId = progId;
     const evalResult = atlasToolRegistry.evaluateRequirements(effectiveId);
     const prog = atlasToolRegistry.getProgram(effectiveId);
 
@@ -475,14 +583,8 @@ export class AtlasService {
     const dbResult = hasCatalogMatch ? progData : searchData;
     const matchScore = hasCatalogMatch ? 1 : 0;
 
-    // 1. Try Groq LPU first if configured (sub-second response ~300ms)
-    const groqKey =
-      typeof import.meta !== 'undefined' && import.meta.env
-        ? import.meta.env.VITE_GROQ_API_KEY
-        : typeof process !== 'undefined'
-        ? process.env.VITE_GROQ_API_KEY
-        : undefined;
-    if (groqKey) {
+    // 1. Try Groq first when the dev-server proxy is configured
+    if (isGroqAvailable()) {
       try {
         const payload = JSON.stringify({
           USER_QUERY: prompt,
@@ -490,9 +592,9 @@ export class AtlasService {
           MATCH_SCORE: matchScore,
           WEB_RESULT: externalMatches,
         });
-        const groqResponse = await generateWithGroq(ATLAS_SYSTEM_PROMPT, payload, groqKey);
+        const groqResponse = await generateWithGroq(ATLAS_SYSTEM_PROMPT, payload);
         if (!hasCatalogMatch || !progData || 'error' in progData) {
-          return groqResponse;
+          return atlasValidator.asUnverified(groqResponse);
         }
         return atlasValidator.validate(groqResponse, {
           retrievedFacts: progData,
@@ -542,7 +644,7 @@ export class AtlasService {
       );
 
       if (!hasCatalogMatch || !progData || 'error' in progData) {
-        return response;
+        return atlasValidator.asUnverified(response);
       }
 
       return atlasValidator.validate(response, {
@@ -559,15 +661,21 @@ export class AtlasService {
   }
 
   private async verifyExternalInstitution(prompt: string) {
-    const response = await fetch(
-      `https://api.ror.org/v2/organizations?query=${encodeURIComponent(prompt)}`,
-      { signal: AbortSignal.timeout(10_000) }
-    );
-    if (!response.ok) {
-      throw new Error(`University registry request failed (${response.status}).`);
+    try {
+      const response = await fetch(
+        `https://api.ror.org/v2/organizations?query=${encodeURIComponent(prompt)}`,
+        { signal: AbortSignal.timeout(10_000) }
+      );
+      if (!response.ok) {
+        throw new Error(`University registry request failed (${response.status}).`);
+      }
+      const payload = await response.json() as { items?: Array<Record<string, any>> };
+      return matchExternalInstitutions(prompt, payload.items || []);
+    } catch (err) {
+      // The registry is a nice-to-have: an outage must not break the whole answer.
+      console.warn('[AtlasService] University registry lookup failed:', err);
+      return [];
     }
-    const payload = await response.json() as { items?: Array<Record<string, any>> };
-    return matchExternalInstitutions(prompt, payload.items || []);
   }
 
   private buildExternalInstitutionResponse(
@@ -676,9 +784,24 @@ export class AtlasService {
       };
     }
 
+    if (namesSpecificInstitution(_prompt)) {
+      return {
+        directAnswer: "I couldn't find that university in our verified catalog.",
+        blocks: [
+          {
+            text: 'Please check the spelling or tell me its city or country. For universities outside the catalog, use their official admissions page.',
+            factKey: 'general.unverified',
+            verified: false,
+          },
+        ],
+        followUps: ['Cheapest verified Germany MS?', 'What IELTS score does TUM need?'],
+        status: 'unverified',
+      };
+    }
+
     // Default overview of verified programs from the official catalog
     const programs = searchData && searchData.length > 0 ? searchData : atlasToolRegistry.searchPrograms({});
-    const top3 = programs.slice(0, 3);
+    const top3 = programs.filter((u: any) => u.lastChecked).slice(0, 3);
     return {
       directAnswer: 'Here are verified admissions programs in Germany, Ireland, and the UK from our official catalog:',
       blocks: top3.map((u: any) => ({
@@ -707,7 +830,7 @@ export class AtlasService {
   }
 
   private isDishonestRequest(prompt: string): boolean {
-    return /fake|fabricat|forge|ghostwrite|write my sop for me|fake marksheet|falsif/i.test(
+    return /\b(fake[ds]?|fabricat\w*|forge[ds]?|forger(?:y|ies)|forging|ghost-?writ\w*|falsif\w*)\b|\bwrite my sop\b/i.test(
       prompt
     );
   }
