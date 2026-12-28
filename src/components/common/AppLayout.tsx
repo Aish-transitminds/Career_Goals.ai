@@ -13,9 +13,9 @@ interface AppLayoutProps {
 
 export const AppLayout: React.FC<AppLayoutProps> = ({ children }) => {
   return (
-    <div className="min-h-screen flex flex-col bg-[#FAF7F0] text-[#2B3A33] w-full max-w-full">
+    <div className="min-h-screen flex flex-col bg-canvas text-ink w-full max-w-full pb-[calc(4rem+env(safe-area-inset-bottom))] lg:pb-0">
       <Navbar />
-      <main className="flex-1 max-w-[1520px] w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8 min-w-0">
+      <main className="flex-1 max-w-6xl w-full mx-auto px-4 sm:px-6 py-6 sm:py-10 min-w-0">
         {children}
       </main>
       <Footer />

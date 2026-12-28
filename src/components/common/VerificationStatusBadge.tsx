@@ -93,7 +93,7 @@ export const VerificationStatusBadge: React.FC<VerificationStatusBadgeProps> = (
     return (
       <div className={`inline-flex items-center gap-2 flex-wrap ${className}`}>
         <span
-          className={`inline-flex items-center gap-1 px-2 py-0.5 rounded text-[10px] font-semibold border ${visual.className}`}
+          className={`inline-flex items-center gap-1 px-2 py-0.5 rounded text-2xs font-semibold border ${visual.className}`}
           title={getVerificationStatusLabel(instStatus)}
         >
           {visual.icon}
@@ -101,7 +101,7 @@ export const VerificationStatusBadge: React.FC<VerificationStatusBadgeProps> = (
         </span>
         {university.lastChecked && (
           <span
-            className={`inline-flex items-center gap-0.5 text-[10px] font-medium ${freshnessClass}`}
+            className={`inline-flex items-center gap-0.5 text-2xs font-medium ${freshnessClass}`}
             title={getFreshnessLabel(freshness)}
           >
             <Clock className="w-3 h-3" />
@@ -161,7 +161,7 @@ export const VerificationStatusBadge: React.FC<VerificationStatusBadgeProps> = (
           : 'text-slate-500 bg-slate-50 border-slate-200';
       return (
         <span
-          className={`inline-flex items-center gap-1 px-2 py-0.5 rounded text-[10px] font-semibold border ${imageClass} ${className}`}
+          className={`inline-flex items-center gap-1 px-2 py-0.5 rounded text-2xs font-semibold border ${imageClass} ${className}`}
           title={statusLabel}
         >
           <ImageIcon className="w-3 h-3" />
@@ -181,7 +181,7 @@ export const VerificationStatusBadge: React.FC<VerificationStatusBadgeProps> = (
           : 'text-amber-700 bg-amber-50 border-amber-200';
       return (
         <span
-          className={`inline-flex items-center gap-1 px-2 py-0.5 rounded text-[10px] font-semibold border ${linkClass} ${className}`}
+          className={`inline-flex items-center gap-1 px-2 py-0.5 rounded text-2xs font-semibold border ${linkClass} ${className}`}
           title={statusLabel}
         >
           <LinkIcon className="w-3 h-3" />
@@ -202,7 +202,7 @@ export const VerificationStatusBadge: React.FC<VerificationStatusBadgeProps> = (
           : 'text-slate-500 bg-slate-50 border-slate-200';
       return (
         <span
-          className={`inline-flex items-center gap-1 px-2 py-0.5 rounded text-[10px] font-semibold border ${freshnessClass} ${className}`}
+          className={`inline-flex items-center gap-1 px-2 py-0.5 rounded text-2xs font-semibold border ${freshnessClass} ${className}`}
           title={getFreshnessLabel(status)}
         >
           <Clock className="w-3 h-3" />
@@ -217,7 +217,7 @@ export const VerificationStatusBadge: React.FC<VerificationStatusBadgeProps> = (
 
   return (
     <span
-      className={`inline-flex items-center gap-1 px-2 py-0.5 rounded text-[10px] font-semibold border ${visual.className} ${className}`}
+      className={`inline-flex items-center gap-1 px-2 py-0.5 rounded text-2xs font-semibold border ${visual.className} ${className}`}
       title={statusLabel}
     >
       {icon}

@@ -81,14 +81,14 @@ export const MatchExplanationCard: React.FC<MatchExplanationCardProps> = ({
         aria-expanded={expanded}
       >
         <div className="flex items-center gap-2">
-          <Info className="w-4 h-4 text-[#1B4D3E]" />
-          <span className="text-xs font-bold text-slate-700 uppercase tracking-wide">
+          <Info className="w-4 h-4 text-tint" />
+          <span className="text-xs font-bold text-slate-700">
             Why This Match?
           </span>
         </div>
         <div className="flex items-center gap-2">
           <span
-            className={`inline-flex items-center gap-1 px-2 py-0.5 rounded text-[10px] font-semibold border ${categoryStyle.className}`}
+            className={`inline-flex items-center gap-1 px-2 py-0.5 rounded text-2xs font-semibold border ${categoryStyle.className}`}
           >
             {categoryStyle.icon}
             <span>{enhancedCategory}</span>
@@ -111,13 +111,13 @@ export const MatchExplanationCard: React.FC<MatchExplanationCardProps> = ({
           {/* Strengths */}
           {explanation.strengths.length > 0 && (
             <div className="space-y-1">
-              <h4 className="text-[10px] font-bold text-emerald-700 uppercase tracking-wider flex items-center gap-1">
+              <h4 className="text-2xs font-bold text-emerald-700 flex items-center gap-1">
                 <CheckCircle2 className="w-3 h-3" />
                 Strengths
               </h4>
               <ul className="space-y-0.5">
                 {explanation.strengths.slice(0, 5).map((strength, idx) => (
-                  <li key={`strength-${idx}`} className="flex items-start gap-1.5 text-[11px] text-slate-600">
+                  <li key={`strength-${idx}`} className="flex items-start gap-1.5 text-2xs text-slate-600">
                     <span className="text-emerald-500 shrink-0">✓</span>
                     <span>{strength}</span>
                   </li>
@@ -129,13 +129,13 @@ export const MatchExplanationCard: React.FC<MatchExplanationCardProps> = ({
           {/* Concerns */}
           {explanation.concerns.length > 0 && (
             <div className="space-y-1">
-              <h4 className="text-[10px] font-bold text-amber-700 uppercase tracking-wider flex items-center gap-1">
+              <h4 className="text-2xs font-bold text-amber-700 flex items-center gap-1">
                 <AlertCircle className="w-3 h-3" />
                 Areas to Address
               </h4>
               <ul className="space-y-0.5">
                 {explanation.concerns.slice(0, 5).map((concern, idx) => (
-                  <li key={`concern-${idx}`} className="flex items-start gap-1.5 text-[11px] text-slate-600">
+                  <li key={`concern-${idx}`} className="flex items-start gap-1.5 text-2xs text-slate-600">
                     <span className="text-amber-500 shrink-0">!</span>
                     <span>{concern}</span>
                   </li>
@@ -147,13 +147,13 @@ export const MatchExplanationCard: React.FC<MatchExplanationCardProps> = ({
           {/* Unverified */}
           {explanation.unverified.length > 0 && (
             <div className="space-y-1">
-              <h4 className="text-[10px] font-bold text-slate-500 uppercase tracking-wider flex items-center gap-1">
+              <h4 className="text-2xs font-bold text-slate-500 flex items-center gap-1">
                 <HelpCircle className="w-3 h-3" />
                 Not Verified
               </h4>
               <ul className="space-y-0.5">
                 {explanation.unverified.map((unv, idx) => (
-                  <li key={`unverified-${idx}`} className="flex items-start gap-1.5 text-[11px] text-slate-500">
+                  <li key={`unverified-${idx}`} className="flex items-start gap-1.5 text-2xs text-slate-500">
                     <span className="text-slate-400 shrink-0">?</span>
                     <span>{unv}</span>
                   </li>
@@ -163,14 +163,14 @@ export const MatchExplanationCard: React.FC<MatchExplanationCardProps> = ({
           )}
 
           {/* Disclaimer */}
-          <div className="pt-2 border-t border-slate-100 flex items-start gap-1.5 text-[10px] text-slate-500">
+          <div className="pt-2 border-t border-slate-100 flex items-start gap-1.5 text-2xs text-slate-500">
             <Info className="w-3 h-3 text-slate-400 shrink-0 mt-0.5" />
             <span>{explanation.disclaimer}</span>
           </div>
 
           {/* Probability note */}
           {!explanation.canEstimateProbability && (
-            <p className="text-[10px] text-slate-400 italic">
+            <p className="text-2xs text-slate-400 italic">
               Admission probability is not estimated. Meeting minimum requirements does not guarantee admission.
             </p>
           )}

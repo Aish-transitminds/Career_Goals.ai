@@ -55,7 +55,7 @@ export const DeleteDataModal: React.FC<DeleteDataModalProps> = ({
               <h3 id="delete-modal-title" className="text-lg font-bold text-slate-900">
                 Delete All Personal Data
               </h3>
-              <span className="text-xs text-rose-600 font-semibold uppercase tracking-wider">
+              <span className="text-xs text-rose-600 font-semibold">
                 Permanent & Non-Reversible
               </span>
             </div>
